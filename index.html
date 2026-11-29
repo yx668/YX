@@ -3508,6 +3508,13 @@ function retryDeleted(table,cloudRows){  if(!tomb[table])return;
     var row=(cloudRows||[]).find(function(r){return r&&r.id===id;});
     if(!row){unmarkDeleted(table,id);return;}
     if(row.name&&String(row.name).indexOf("__DEL__")===0){unmarkDeleted(table,id);return;}
+    /* 客户/成员：云端行如果比墓碑「更新」，说明已被人工恢复或重新创建，绝不能再删（否则会把恢复过的真客户反复抹掉）。
+       客户删除回放还要求当前是管理员会话，股东端/普通账号一律不许追删云端客户。 */
+    if(table==="customers"||table==="members"){
+      if(table==="customers"&&!isAdmin())return;
+      var _ru=Date.parse(row.updated_at||row.updatedAt||"")||0;
+      if(_ru&&_ru>_ts){unmarkDeleted(table,id);return;}
+    }
     /* 预约：拉取侧一律不再向云端补删。预约的删除只允许由用户手动操作触发（带明确 id）；
        拉取侧补删一旦碰上接口偶发空响应就会被放大成"整表清空"，数据找不回来。 */
     if(table==="appointments"){return;}
@@ -3960,6 +3967,9 @@ var sched=res[3]&&res[3][0];
       // 拉取前先清掉过期/异常（时钟超前）的套餐卡墓碑，避免真实卡被本地删除名单永久挡住
       if(!cloudPullFail.some(function(m){return m.indexOf("packagebuys")===0;}))expireDeleted("packagebuys",60*60*1000);
       if(!cloudPullFail.some(function(m){return m.indexOf("appointments")===0;}))expireDeleted("appointments",30*60*1000); // 管理端预约墓碑同样 30 分钟失效，避免误标永久隐藏
+      // 客户/成员墓碑 60 分钟自动失效：删除已确认后不必长期留着，避免旧设备一直拿旧删除名单追删云端真实客户
+      expireDeleted("customers",60*60*1000);
+      expireDeleted("members",60*60*1000);
       // 拉取前快照本地已退款卡，merge 后强制恢复（防云端旧值 refunded=false 覆盖本地刚执行的退款标记 → 卡/预拿佣金复活）
       var _localRefunded={};(DB.packageBuys||[]).forEach(function(_b){if(_b&&_b.refunded)_localRefunded[_b.id]=1;});
       // 拉取前快照本地剩余次数/已核销佣金：merge 后若本地已核销更多（remaining 更小、commUsed 更大）必须保留本地，
@@ -5526,6 +5536,9 @@ function shareLogin(){
   var err=$("lgShareErr");
   if(!mob||!pwd){err.textContent="请输入手机号和密码";err.style.display="";return;}
   var hp=hashPwd(pwd);
+  /* 管理员在同一浏览器切换到股东登录：先把管理员本地全量数据存快照，股东端只拿到本人子集，
+     不能让它覆盖管理员档案；管理员下次登录时先还原快照再拉云端。 */
+  if(!shareSess&&isAdmin()){try{localStorage.setItem("bkgbook_admin_db_snap_v1",JSON.stringify(DB));}catch(e){}}
   // 本地验证函数：优先查本地 DB（离线/在线均先尝试本地）；排除已删除（__DEL__ 墓碑）的记录
   function tryLocal(){return (DB.customers||[]).find(function(x){return x.type==="shareholder"&&x.login_enabled&&x.phone===mob&&x.login_pwd===hp&&String(x.name||"").indexOf("__DEL__")!==0;});}
   // 离线模式：直接本地验证，不请求云端
@@ -5869,6 +5882,14 @@ function submitLogin(){
 function afterLogin(){
   closeModal("loginMask");
   if(typeof clearShareSess==="function")clearShareSess(); // 管理员登录成功：清除可能残留的股东会话，确保以管理员身份操作（否则清空/删除等管理功能被判定为无权限）
+  /* 从股东端切回管理员：先还原管理员快照，避免客户档案只剩股东可见的 1 人，
+     还原后再由 cloudPullQueue 用云端全量合并校正。 */
+  try{
+    var _snap=JSON.parse(localStorage.getItem("bkgbook_admin_db_snap_v1")||"null");
+    if(_snap&&_snap.customers&&_snap.customers.length>(DB.customers||[]).length){
+      DB=_snap;saveDB();localStorage.removeItem("bkgbook_admin_db_snap_v1");
+    }else if(_snap){localStorage.removeItem("bkgbook_admin_db_snap_v1");}
+  }catch(e){}
   fetchMyProfile().catch(function(){myRole="user";}).then(function(){
     cloudPullQueue().then(function(ok){
       if(!ok)toast("云端数据拉取失败，当前显示本地缓存","err");
@@ -5881,6 +5902,7 @@ function doLogout(){
   if(!confirm("确定退出登录？退出后需要重新登录才能使用云端数据。"))return;
   cloudSignOut().then(function(){
     clearSess();if(typeof clearShareSess==="function")clearShareSess();
+    try{localStorage.removeItem("bkgbook_admin_db_snap_v1");}catch(e){}
     renderAll();updateCloudUI();startCloudSync();
     openLogin();
     toast("已退出登录");
@@ -6647,11 +6669,11 @@ function renderSharePromo(me,ym){
        不能停在结算单快照上；奖金池/占比/分红/税/实发仍取结算单（那才是已发布的分配结果）。 */
     var sDelta=S?promoR2(inc.spt-(+S.points_self||0)):0;
     var validPts=S?promoR2((+S.points_gift||0)+(+S.points_direct||0)+inc.spt):inc.valid;
-    var storeTotal=S?(+S.total_points||0):inc.total,storePool=S?(+S.pool_amount||0):inc.pool.pool;
-    var myRatio=S?(+S.ratio||0):(storeTotal>0?inc.valid/storeTotal:0);
-    var myGross=S?(+S.gross_amount||0):promoR2(storePool*myRatio);
-    var myTax=S?(+S.tax_amount||0):promoR2(myGross*PROMO.taxRate);
-    var myNet=S?(+S.net_amount||0):promoR2(myGross-myTax);
+    var storeTotal=S?(+S.total_points||0):null,storePool=S?(+S.pool_amount||0):null;
+    var myRatio=S?(+S.ratio||0):null;
+    var myGross=S?(+S.gross_amount||0):null;
+    var myTax=S?(+S.tax_amount||0):null;
+    var myNet=S?(+S.net_amount||0):null;
     var giftPts=S?(+S.points_gift||0):inc.gift,dptPts=S?(+S.points_direct||0):inc.dpt,sptPts=inc.spt;
     var selfSpend=inc.selfSpend||0;
     var online=false;try{online=!!(cloudMode&&sess);}catch(e){online=false;}
@@ -6659,9 +6681,8 @@ function renderSharePromo(me,ym){
     var syncTxt=settleTxt||(PROMO_SYNC_AT
       ?('全店数据已于 '+new Date(PROMO_SYNC_AT).toTimeString().slice(0,5)+' 从云端同步')
       :(online?'尚未同步全店数据，当前为打开页面时的本机缓存':'离线：当前为本机缓存数据'));
-    var warnTxt=(!S&&!PROMO_SYNC_AT&&online)?'⚠ 本机可能少同步了订单/股东，先点「刷新全店数据」再核数。':'';
-    var singleTxt=(!S&&storeTotal>0&&Math.abs(storeTotal-validPts)<0.01&&(promoPartners()||[]).length<3)
-      ?'⚠ 全店总有效点只有你个人点数：其他股东数据没同步到，占比 100% 不可信，请点「刷新全店数据」。':'';
+    var warnTxt=(!S&&online)?'⚠ 本月分红尚未结算：全店点数、占比、分红以管理员发布的结算单为准，这里不做本机测算（避免别的股东数据没同步时算出虚高占比）。':'';
+    var singleTxt='';
     box2.innerHTML=
       '<div style="display:flex;gap:10px;flex-wrap:wrap">'+
       '<div style="flex:1;min-width:130px;background:var(--bg-1);border-radius:10px;padding:10px"><div class="hint">注册赠送点 · 90 天</div><div style="font-size:20px;font-weight:800">'+giftPts.toFixed(1)+' 点</div></div>'+
@@ -6672,12 +6693,12 @@ function renderSharePromo(me,ym){
       '<div style="margin-top:10px;background:linear-gradient(135deg,#f0fdf4,#dcfce7);border:1px solid #bbf7d0;border-radius:10px;padding:12px">'+
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px">'+
       '<div style="background:#fff;border-radius:10px;padding:10px 12px"><div class="hint">我的有效点</div><div style="font-size:20px;font-weight:800;color:#15803d;line-height:1.3">'+validPts.toFixed(1)+' 点</div></div>'+
-      '<div style="background:#fff;border-radius:10px;padding:10px 12px"><div class="hint">全店总有效点</div><div style="font-size:20px;font-weight:800;color:var(--text-1);line-height:1.3">'+storeTotal.toFixed(1)+' 点</div></div>'+
-      '<div style="background:#fff;border-radius:10px;padding:10px 12px"><div class="hint">我的占比</div><div style="font-size:20px;font-weight:800;color:var(--text-1);line-height:1.3">'+(storeTotal>0?(myRatio*100).toFixed(2):"0.00")+'%</div></div>'+
-      '<div style="background:#fff;border-radius:10px;padding:10px 12px"><div class="hint">本月奖金池</div><div style="font-size:20px;font-weight:800;color:var(--text-1);line-height:1.3">'+fmtMoney(storePool)+'</div></div>'+
-      '<div style="background:#fff;border-radius:10px;padding:10px 12px"><div class="hint">'+(S?'本月可分红':'本月可分红（预计）')+'</div><div style="font-size:20px;font-weight:800;color:#15803d;line-height:1.3">'+fmtMoney(myGross)+'</div></div>'+
-      '<div style="background:#fff;border-radius:10px;padding:10px 12px"><div class="hint">代扣个税</div><div style="font-size:20px;font-weight:800;color:var(--text-1);line-height:1.3">'+fmtMoney(myTax)+'</div></div>'+
-      '<div style="background:#fff;border-radius:10px;padding:10px 12px"><div class="hint">实发</div><div style="font-size:20px;font-weight:800;color:#15803d;line-height:1.3">'+fmtMoney(myNet)+'</div></div>'+
+      '<div style="background:#fff;border-radius:10px;padding:10px 12px"><div class="hint">全店总有效点</div><div style="font-size:20px;font-weight:800;color:var(--text-1);line-height:1.3">'+(storeTotal==null?'<span style="color:var(--text-3)">待结算</span>':storeTotal.toFixed(1)+' 点')+'</div></div>'+
+      '<div style="background:#fff;border-radius:10px;padding:10px 12px"><div class="hint">我的占比</div><div style="font-size:20px;font-weight:800;color:var(--text-1);line-height:1.3">'+(myRatio==null?'<span style="color:var(--text-3)">待结算</span>':(myRatio*100).toFixed(2)+'%')+'</div></div>'+
+      '<div style="background:#fff;border-radius:10px;padding:10px 12px"><div class="hint">本月奖金池</div><div style="font-size:20px;font-weight:800;color:var(--text-1);line-height:1.3">'+(storePool==null?'<span style="color:var(--text-3)">待结算</span>':fmtMoney(storePool))+'</div></div>'+
+      '<div style="background:#fff;border-radius:10px;padding:10px 12px"><div class="hint">本月可分红</div><div style="font-size:20px;font-weight:800;color:#15803d;line-height:1.3">'+(myGross==null?'<span style="color:var(--text-3)">待结算</span>':fmtMoney(myGross))+'</div></div>'+
+      '<div style="background:#fff;border-radius:10px;padding:10px 12px"><div class="hint">代扣个税</div><div style="font-size:20px;font-weight:800;color:var(--text-1);line-height:1.3">'+(myTax==null?'<span style="color:var(--text-3)">—</span>':fmtMoney(myTax))+'</div></div>'+
+      '<div style="background:#fff;border-radius:10px;padding:10px 12px"><div class="hint">实发</div><div style="font-size:20px;font-weight:800;color:#15803d;line-height:1.3">'+(myNet==null?'<span style="color:var(--text-3)">—</span>':fmtMoney(myNet))+'</div></div>'+
       '</div>'+
       '<div class="hint" style="margin-top:10px">'+syncTxt+' <button class="btn btn-ghost btn-xs" type="button" onclick="promoRefreshShare(true)">刷新全店数据</button></div>'+
       '</div>';
