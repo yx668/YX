@@ -411,15 +411,15 @@ tr:hover td{background:#fafbfc}
           <div class="section-body" id="promoSummary"></div>
         </div>
         <div class="section">
-          <div class="section-head"><div><h2>佣金明细（按单）</h2><div class="desc">仅统计直推客户订单，本人自消费不产生佣金</div></div></div>
+          <div class="section-head"><div><h2>佣金明细（按单）</h2><div class="desc">仅统计直推客户订单，本人自消费不产生佣金</div></div><input id="promoFeesQ" class="input" style="width:200px;height:32px" placeholder="🔍 搜索 日期/伙伴/客户/项目" oninput="renderPromoAdmin()"></div>
           <div class="section-body no-pad" id="promoFees"></div>
         </div>
         <div class="section">
-          <div class="section-head"><div><h2>分红点台账</h2><div class="desc">注册赠送 90 天 · 直推业绩点当月有效 · 本人自消费按本月累计（每满 50 元 1 点）；不冻结、不做现金兑换</div></div></div>
+          <div class="section-head"><div><h2>分红点台账</h2><div class="desc">注册赠送 90 天 · 直推业绩点当月有效 · 本人自消费按本月累计（每满 50 元 1 点）；不冻结、不做现金兑换</div></div><input id="promoPointsQ" class="input" style="width:200px;height:32px" placeholder="🔍 搜索 伙伴姓名/手机号" oninput="renderPromoAdmin()"></div>
           <div class="section-body no-pad" id="promoPoints"></div>
         </div>
         <div class="section">
-          <div class="section-head"><div><h2>本月奖金池与分配</h2><div class="desc">池 = 当月（实收 − 成本）毛利 × 20%，按个人有效点 ÷ 全店总有效点分配</div></div></div>
+          <div class="section-head"><div><h2>本月奖金池与分配</h2><div class="desc">池 = 当月（实收 − 成本）毛利 × 20%，按个人有效点 ÷ 全店总有效点分配</div></div><input id="promoPoolQ" class="input" style="width:200px;height:32px" placeholder="🔍 搜索 伙伴姓名/手机号" oninput="renderPromoAdmin()"></div>
           <div class="section-body" id="promoPool"></div>
         </div>
         <div class="section">
@@ -6826,7 +6826,11 @@ function renderPromoAdmin(){
       '</div><div class="hint" style="margin-top:10px">口径：佣金 30%（实收−成本）。售卡时按（套餐价−套餐成本）×30% 全额锁进该股东「预拿佣金」，不计本月；客户每核销一次，按本次（核销实收−成本）×30% 从预拿里减出，计入本月佣金与累计推广佣金；非套餐成交当场计入本月。奖金池 ＝（实收−成本）×20%；本人自消费不进直推档位；不存在间推/下线/团队层级。</div>';
   }
   var flat=[];
-  all.forEach(function(r){r.fees.rows.forEach(function(x){flat.push({p:r.p,x:x});});});
+  all.forEach(function(r){r.fees.rows.forEach(function(x){
+    var _sv=x.a.serviceId?serviceById(x.a.serviceId):null;
+    var _cc=x.a.customer_id?customerById(x.a.customer_id):null;
+    flat.push({p:r.p,x:x,txt:[x.a.date,x.a.time,r.p.name,(x.a.client||(_cc?_cc.name:"")),(_sv?_sv.name:""),x.fee,x.value].join(" ").toLowerCase()});
+  });});
   flat.sort(function(a,b){
     var A=(a.x.a.date||"")+" "+(a.x.a.time||"00:00");
     var B=(b.x.a.date||"")+" "+(b.x.a.time||"00:00");
@@ -6838,8 +6842,10 @@ function renderPromoAdmin(){
   });
   var fb=$("promoFees");
   if(fb){
-    fb.innerHTML=flat.length?('<table><tr><th>日期 / 时间</th><th>推广伙伴</th><th>客户</th><th>项目</th><th style="text-align:right">实收</th><th style="text-align:right">成本</th><th style="text-align:right">佣金</th></tr>'+
-      flat.map(function(o){
+    var fq=($("promoFeesQ")?($("promoFeesQ").value||""):"").trim().toLowerCase();
+    var fList=fq?flat.filter(function(o){return o.txt.indexOf(fq)>=0;}):flat;
+    fb.innerHTML=(flat.length?(fList.length?('<table><tr><th>日期 / 时间</th><th>推广伙伴</th><th>客户</th><th>项目</th><th style="text-align:right">实收</th><th style="text-align:right">成本</th><th style="text-align:right">佣金</th></tr>'+
+      fList.map(function(o){
         var x=o.x,a=x.a,sv=a.serviceId?serviceById(a.serviceId):null;
         var ccx=a.customer_id?customerById(a.customer_id):null;
         var nm=x.pkgBuy?("售卡·"+((((x.a.items||[]).filter(function(i2){return i2.kind==="pkg";})[0]||{}).name)||"套餐")):(sv?sv.name:(x.a.serviceName||"套餐核销"));
@@ -6848,13 +6854,15 @@ function renderPromoAdmin(){
         return '<tr><td style="white-space:nowrap">'+esc(a.date)+(a.time?(' <span style="color:var(--text-3)">'+esc(a.time)+'</span>'):'')+'</td><td>'+esc(o.p.name)+'</td><td>'+esc(ccx?ccx.name:(a.client||"-"))+'</td><td>'+esc(nm)+'</td>'+
           '<td style="text-align:right">'+fmtMoney(x.value)+'</td><td style="text-align:right;color:var(--text-3)">'+fmtMoney(x.cost)+'</td>'+
           '<td style="text-align:right"><b style="color:#16a34a">'+fmtMoney(x.fee)+'</b>'+(x.pkgBuy&&x.prepaid>0?'<div class="hint">预拿 '+fmtMoney(x.prepaid)+'</div>':'')+'</td></tr>';
-      }).join("")+'</table>'):'<div class="hint">本月暂无直推成交。</div>';
+      }).join("")+'</table>'):'<div class="hint">没有匹配的记录。</div>'):'<div class="hint">本月暂无直推成交。</div>');
   }
   var tb=$("promoPoints");
   var poolAll=all.filter(function(r){return !promoIsStoreAcct(r.p);});
+  var pq=($("promoPointsQ")?($("promoPointsQ").value||""):"").trim().toLowerCase();
+  var pList=pq?poolAll.filter(function(r){return ((r.p.name||"")+" "+(r.p.phone||"")).toLowerCase().indexOf(pq)>=0;}):poolAll;
   if(tb){
     tb.innerHTML='<table><tr><th>推广伙伴</th><th>本月直推业绩</th><th>档位</th><th style="text-align:center">注册赠送点</th><th style="text-align:center">直推点</th><th style="text-align:right">本月自消费额</th><th style="text-align:center">自消费点</th><th style="text-align:center">有效点</th></tr>'+
-      poolAll.map(function(r){
+      (pList.length?pList.map(function(r){
         var inc=r.inc;
         return '<tr><td><b>'+esc(r.p.name)+'</b><div class="hint">'+esc(r.p.phone||"")+'</div></td>'+
           '<td>'+fmtMoney(inc.perf)+'</td><td>'+inc.mult+' 倍</td>'+
@@ -6863,26 +6871,29 @@ function renderPromoAdmin(){
           '<td style="text-align:right;white-space:nowrap">'+fmtMoney(inc.selfSpend||0)+'</td>'+
           '<td style="text-align:center">'+inc.spt.toFixed(1)+'</td>'+
           '<td style="text-align:center"><b style="color:#15803d">'+inc.valid.toFixed(1)+'</b></td></tr>';
-      }).join("")+
+      }).join(""):'<tr><td colspan="8" class="hint">没有匹配的伙伴</td></tr>')+
       '<tr><td colspan="7" style="text-align:right;font-weight:700">全店总有效点</td><td style="text-align:center;font-weight:800">'+promoTotalPoints(ym,PROMO_GIFT).toFixed(1)+'</td></tr></table>';
   }
   var pb=$("promoPool");
   if(pb){
     var tot=promoTotalPoints(ym,PROMO_GIFT);
+    var bq=($("promoPoolQ")?($("promoPoolQ").value||""):"").trim().toLowerCase();
+    var bList=bq?poolAll.filter(function(r){return ((r.p.name||"")+" "+(r.p.phone||"")).toLowerCase().indexOf(bq)>=0;}):poolAll;
     pb.innerHTML='<div style="display:flex;gap:14px;flex-wrap:wrap">'+
       '<div><div class="hint">本月毛利</div><div style="font-size:20px;font-weight:800">'+fmtMoney(pool.gross)+'</div></div>'+
       '<div><div class="hint">奖金池（20%）</div><div style="font-size:24px;font-weight:800;color:#15803d">'+fmtMoney(pool.pool)+'</div></div>'+
       '<div><div class="hint">全店总有效点</div><div style="font-size:20px;font-weight:700">'+tot.toFixed(1)+'</div></div>'+
       '</div>'+
       '<table style="margin-top:10px"><tr><th>推广伙伴</th><th style="text-align:center">有效点</th><th style="text-align:center">占比</th><th style="text-align:right">应发分红</th><th style="text-align:right">代扣个税</th><th style="text-align:right">实发</th></tr>'+
-      poolAll.map(function(r){
+      (bList.length?bList.map(function(r){
         var inc=r.inc;
         return '<tr><td>'+esc(r.p.name)+'</td><td style="text-align:center">'+inc.valid.toFixed(1)+'</td>'+
           '<td style="text-align:center">'+(inc.total>0?(inc.ratio*100).toFixed(2):"0.00")+'%</td>'+
           '<td style="text-align:right">'+fmtMoney(inc.gross)+'</td>'+
           '<td style="text-align:right;color:var(--text-3)">'+fmtMoney(inc.tax)+'</td>'+
           '<td style="text-align:right"><b style="color:#16a34a">'+fmtMoney(inc.net)+'</b></td></tr>';
-      }).join("")+'</table>'+
+      }).join(""):'<tr><td colspan="6" class="hint">没有匹配的伙伴</td></tr>')+
+      '</table>'+
       '<div class="hint" style="margin-top:8px">以上为按当前数据实时测算；月结时按当月最终毛利与有效点生成结算快照。无毛利则池为 0、无分红、不保底。</div>';
   }
   var sb=$("promoSettle");
