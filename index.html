@@ -4182,11 +4182,26 @@ function pushAll(){
       // 普通用户：只可新增预约，仅上推【云端尚不存在】的本地预约（纯 insert，禁止覆盖他人预约）
       var known={};
       cloudSelectedApptIds.forEach(function(i){known[i]=1;});
+      /* 股东端新增预约时必须先校验外键：云端 members/customers 里没有的对象一律置空，
+         否则 appointments_member_id_fkey / customer_id 外键报错，整单同步失败。 */
       var fresh=DB.appointments.filter(function(a){return !known[a.id];})
-        .map(function(a){return apptToCloudRow(a,now);});
+        .map(function(a){var x=apptToCloudRow(a,now);
+          if(x.memberId&&!isValidUUID(x.memberId))x.memberId=null;
+          else if(x.memberId&&cloudSelectedMemIds.length&&cloudSelectedMemIds.indexOf(x.memberId)<0)x.memberId=null;
+          if(x.customerId&&(!isValidUUID(x.customerId)||(cloudSelectedCustIds.length&&cloudSelectedCustIds.indexOf(x.customerId)<0)))x.customerId=null;
+          return x;});
       if(fresh.length){
         jobs.push(cloudUpsert("appointments",fresh).then(function(){
           fresh.forEach(function(a){if(cloudSelectedApptIds.indexOf(a.id)<0)cloudSelectedApptIds.push(a.id);});
+        }).catch(function(e){
+          /* 外键类失败兜底：剥掉成员/客户外键再插一次，保证预约本身能进云端 */
+          var msg=String(e&&e.message||"");
+          if(msg.indexOf("foreign key")<0)throw e;
+          var relaxed=fresh.map(function(a){var y={};for(var k in a)y[k]=a[k];y.memberId=null;y.customerId=null;return y;});
+          return cloudUpsert("appointments",relaxed).then(function(){
+            relaxed.forEach(function(a){if(cloudSelectedApptIds.indexOf(a.id)<0)cloudSelectedApptIds.push(a.id);});
+            fresh.forEach(function(a){a.memberId=null;a.customerId=null;});
+          });
         }));
       }
     }
