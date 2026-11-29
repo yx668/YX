@@ -7070,7 +7070,7 @@ function ensureCustForShare(name,phone,refId){
   // 立即把新客户推到云端（预约的 customer_id 外键依赖它），失败不影响本地建档
   try{
     if(cloudMode&&sess)cloudUpsert("customers",[{id:c.id,name:c.name,phone:c.phone,type:c.type,referrer:c.referrer,note:c.note,login_enabled:false,login_pwd:"",login_pwd_plain:"",updated_at:new Date().toISOString()}],"id").catch(function(){});
-    else if(cloudMode&&shareSess)sFetch("/rest/v1/customers",{method:"POST",headers:{"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"},body:[{id:c.id,name:c.name,phone:c.phone,type:c.type,referrer:c.referrer,note:c.note,login_enabled:false,updated_at:new Date().toISOString()}]}).catch(function(){});
+    else if(cloudMode&&shareSess&&shareSess.phone)sFetch("/rest/v1/rpc/share_create_customer",{method:"POST",body:{p_phone:shareSess.phone,p_pwd:shareSess.pwdHash,p_id:c.id,p_name:c.name,p_cphone:c.phone}}).catch(function(){});
   }catch(e){}
   toast("已把散客「"+name+"」录入客户档案，并绑定介绍人");
   return c.id;
