@@ -6732,7 +6732,7 @@ function renderSharePromo(me,ym){
       if(_snap){
         storeTotal=+_snap.total_points||0;
         storePool=+_snap.pool_amount||0;
-        myRatio=storeTotal>0?promoR2(validPts/storeTotal):0;
+        myRatio=storeTotal>0?(validPts/storeTotal):0;
       }
     }
     var myGross=S?(+S.gross_amount||0):null;
