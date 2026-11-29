@@ -3521,7 +3521,13 @@ function retryDeleted(table,cloudRows){  if(!tomb[table])return;
     }
     /* 预约：拉取侧一律不再向云端补删。预约的删除只允许由用户手动操作触发（带明确 id）；
        拉取侧补删一旦碰上接口偶发空响应就会被放大成"整表清空"，数据找不回来。 */
-    if(table==="appointments"){return;}
+    if(table==="appointments"){
+      /* 预约：拉取侧不补删；若云端这行比墓碑新（说明数据已恢复或被重新登记），墓碑立即失效，
+         否则会出现"云端有 12 条、本机只显示 1 条"的假消失。 */
+      var _ru=Date.parse(row.updated_at||row.updatedAt||"")||0;
+      if(_ru&&_ru>_ts){unmarkDeleted(table,id);}
+      return;
+    }
     cloudSoftDelete(table,id).catch(function(){});
   });
 }
@@ -5001,11 +5007,10 @@ function lv1IdsOf(shareId){
 }
 
 function openShareBook(cid){
-  // 共享股东只能为自己预约（不再为名下客户代约）
-  if(shareSess){
-    if(!cid){toast("请选择预约人","err");return;}
-    var selfId=shareSess.cid;
-    if(cid!==selfId){toast("共享股东只能为自己预约","err");return;}
+  // 共享股东：可给自己预约，也可给散客/自己名下客户预约（散客自动绑定到自己名下）
+  if(shareSess&&cid&&cid!==shareSess.cid){
+    var _c=customerById(cid);
+    if(!_c||_c.referrer!==shareSess.cid){toast("只能给自己或自己名下的客户预约","err");return;}
   }
   openApptModal(null);
   var pick=$("aCustPick");
@@ -7056,6 +7061,20 @@ function customerById(id){return (DB.customers||[]).find(function(c){return c.id
 /* 散客下单自动建档：散客预约/直购/出租时按姓名建档（普通客户、无介绍人）；
    之后可在客户档案里把身份改成共享股东/普通客户，并绑定到任意股东名下。
    注意：绑定前已产生的订单在预约单上留有 referrer 快照，不计佣金；绑定后新单才计。 */
+function ensureCustForShare(name,phone,refId){
+  name=String(name||"").trim(); if(!name||!refId)return "";
+  var hit=(DB.customers||[]).find(function(c){return c.name===name&&String(c.name||"").indexOf("__DEL__")!==0;});
+  if(hit){if(!hit.referrer){hit.referrer=refId;hit.updatedAt=new Date().toISOString();}return hit.id;}
+  var c={id:uid(),name:name,phone:String(phone||"").trim(),type:"normal",referrer:refId,note:"股东代约自动建档（"+todayStr()+"）",color:"#6b7280",login_enabled:false,updatedAt:new Date().toISOString()};
+  DB.customers.push(c);
+  // 立即把新客户推到云端（预约的 customer_id 外键依赖它），失败不影响本地建档
+  try{
+    if(cloudMode&&sess)cloudUpsert("customers",[{id:c.id,name:c.name,phone:c.phone,type:c.type,referrer:c.referrer,note:c.note,login_enabled:false,login_pwd:"",login_pwd_plain:"",updated_at:new Date().toISOString()}],"id").catch(function(){});
+    else if(cloudMode&&shareSess)sFetch("/rest/v1/customers",{method:"POST",headers:{"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"},body:[{id:c.id,name:c.name,phone:c.phone,type:c.type,referrer:c.referrer,note:c.note,login_enabled:false,updated_at:new Date().toISOString()}]}).catch(function(){});
+  }catch(e){}
+  toast("已把散客「"+name+"」录入客户档案，并绑定介绍人");
+  return c.id;
+}
 function ensureCustFromOrder(name,phone){
   name=String(name||"").trim(); if(!name)return "";
   var hit=(DB.customers||[]).find(function(c){return c.name===name&&String(c.name||"").indexOf("__DEL__")!==0;});
@@ -7642,8 +7661,8 @@ function openApptModal(id){
     var hitC=(DB.customers||[]).find(function(c){return c.name===a.client;});
     if(hitC)curCust=hitC.id;
   }
-  var custOpts=(DB.customers||[]).filter(function(c){return !shareSess||c.id===shareSess.cid;});
-  cp.innerHTML='<option value="">（散客，不关联档案）</option>'+custOpts.map(function(c){
+  var custOpts=(DB.customers||[]).filter(function(c){return !shareSess||c.id===shareSess.cid||c.referrer===shareSess.cid;});
+  cp.innerHTML='<option value="">'+(shareSess?"（散客 → 自动绑定到我名下）":"（散客，不关联档案）")+'</option>'+custOpts.map(function(c){
     return '<option value="'+c.id+'">'+esc(c.name)+(c.type==="shareholder"?"（共享股东）":"")+"</option>";
   }).join("");
   cp.value=curCust;
@@ -7679,11 +7698,19 @@ function refreshApptTimeDisabled(){
     if(x.date===date)busy[x.time]=1;
   });
   var firstFree=null;
+  var today=todayStr(),nowM=minOf(pad(new Date().getHours())+":"+pad(new Date().getMinutes()));
+  var isToday=(date===today);
+  var _ed=editingApptId?DB.appointments.find(function(x){return x.id===editingApptId;}):null;
   Array.prototype.forEach.call(sel.options,function(o){
-    o.disabled=!!busy[o.value];
+    if(_ed&&isToday&&o.value===_ed.time)o.disabled=false;
+    else o.disabled=!!busy[o.value]||(isToday&&minOf(o.value)<nowM);
     if(!o.disabled&&!firstFree)firstFree=o;
   });
   if(sel.selectedOptions.length&&sel.selectedOptions[0].disabled&&firstFree)sel.value=firstFree.value;
+  if(isToday&&!firstFree&&$("aConflictTip")){
+    $("aConflictTip").textContent="今天营业时间已过，请改约明天或营业时段内的时间";
+    $("aConflictTip").classList.add("show");
+  }
 }
 
 function checkConflict(){
@@ -7706,6 +7733,10 @@ function saveAppt(){
   var date=$("aDate").value,time=$("aTime").value,client=$("aClient").value.trim();
   if(!date){toast("请选择日期","err");return;}
   if(!time){toast("请选择开始时间","err");return;}
+  var _past=false,_nowStr=pad(new Date().getHours())+":"+pad(new Date().getMinutes());
+  var _keepTime=editingApptId?(DB.appointments.find(function(x){return x.id===editingApptId;})||{}).time:null;
+  if(date===todayStr()&&time!==_keepTime&&minOf(time)<minOf(_nowStr))_past=true;
+  if(_past){toast("现在是 "+_nowStr+"，当天 "+time+" 已过；请选之后的时段，或改约明天","err");return;}
   if(!client){toast("请填写客户 / 预约人","err");return;}
   var dur=Math.max(5,parseInt($("aDuration").value,10)||60);
   var mid=$("aMember").value,svid=$("aService").value,status=$("aStatus").value;
@@ -7716,6 +7747,8 @@ function saveAppt(){
     if(hitC)custId=hitC.id;
   }
   if(!custId&&isAdmin())custId=ensureCustFromOrder(client,$("aPhone").value.trim());
+  /* 共享股东帮散客预约：自动建普通客户档案并绑定"介绍人=该股东"，之后这单计入该股东直推业绩 */
+  if(!custId&&shareSess&&client)custId=ensureCustForShare(client,$("aPhone").value.trim(),shareSess.cid);
   var prev=editingApptId?DB.appointments.find(function(x){return x.id===editingApptId;}):null;
   var data={id:editingApptId||uid(),date:date,time:time,duration:dur,serviceId:svid,memberId:mid,client:client,phone:$("aPhone").value.trim(),note:$("aNote").value.trim(),status:status,
     amount:prev?(+prev.amount||0):0,payMethod:prev?prev.payMethod||"":"",paidAt:prev?prev.paidAt||"":"",customer_id:custId,kind:"appt",referrer:custId?((customerById(custId)||{}).referrer||""):"",updatedAt:new Date().toISOString()};
