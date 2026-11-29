@@ -7061,16 +7061,27 @@ function customerById(id){return (DB.customers||[]).find(function(c){return c.id
 /* 散客下单自动建档：散客预约/直购/出租时按姓名建档（普通客户、无介绍人）；
    之后可在客户档案里把身份改成共享股东/普通客户，并绑定到任意股东名下。
    注意：绑定前已产生的订单在预约单上留有 referrer 快照，不计佣金；绑定后新单才计。 */
+var _shareCustReady={}; // 新建客户 → 云端建档 Promise（股东预约必须等它落库再推单，否则外键/归属校验会失败）
 function ensureCustForShare(name,phone,refId){
   name=String(name||"").trim(); if(!name||!refId)return "";
   var hit=(DB.customers||[]).find(function(c){return c.name===name&&String(c.name||"").indexOf("__DEL__")!==0;});
-  if(hit){if(!hit.referrer){hit.referrer=refId;hit.updatedAt=new Date().toISOString();}return hit.id;}
+  if(hit){
+    if(!hit.referrer){hit.referrer=refId;hit.updatedAt=new Date().toISOString();}
+    if(cloudMode&&shareSess&&shareSess.phone&&!hit._cloudBound){
+      _shareCustReady[hit.id]=authReq("/rest/v1/rpc/share_create_customer",{p_phone:shareSess.phone,p_pwd:shareSess.pwdHash,p_id:hit.id,p_name:hit.name,p_cphone:hit.phone||""})
+        .then(function(r){if(!r.ok)throw new Error((r.json&&r.json.message)||"建档同步失败");hit._cloudBound=true;return true;});
+    }
+    return hit.id;
+  }
   var c={id:uid(),name:name,phone:String(phone||"").trim(),type:"normal",referrer:refId,note:"股东代约自动建档（"+todayStr()+"）",color:"#6b7280",login_enabled:false,updatedAt:new Date().toISOString()};
   DB.customers.push(c);
-  // 立即把新客户推到云端（预约的 customer_id 外键依赖它），失败不影响本地建档
+  // 立即把新客户推到云端（预约的 customer_id 外键与"名下客户"归属都依赖它）
   try{
     if(cloudMode&&sess)cloudUpsert("customers",[{id:c.id,name:c.name,phone:c.phone,type:c.type,referrer:c.referrer,note:c.note,login_enabled:false,login_pwd:"",login_pwd_plain:"",updated_at:new Date().toISOString()}],"id").catch(function(){});
-    else if(cloudMode&&shareSess&&shareSess.phone)sFetch("/rest/v1/rpc/share_create_customer",{method:"POST",body:{p_phone:shareSess.phone,p_pwd:shareSess.pwdHash,p_id:c.id,p_name:c.name,p_cphone:c.phone}}).catch(function(){});
+    else if(cloudMode&&shareSess&&shareSess.phone){
+      _shareCustReady[c.id]=authReq("/rest/v1/rpc/share_create_customer",{p_phone:shareSess.phone,p_pwd:shareSess.pwdHash,p_id:c.id,p_name:c.name,p_cphone:c.phone})
+        .then(function(r){if(!r.ok)throw new Error((r.json&&r.json.message)||"建档同步失败");c._cloudBound=true;return true;});
+    }
   }catch(e){}
   toast("已把散客「"+name+"」录入客户档案，并绑定介绍人");
   return c.id;
@@ -7769,8 +7780,12 @@ function saveAppt(){
   }else{
     DB.appointments.push(data);
     if(shareSess){
-      // 股东：不弹窗、不语音、不通知，仅根据云端结果提示
-      pushShareAppt(data);
+      // 股东：不弹窗、不语音、不通知，仅根据云端结果提示；
+      // 若是刚建档的散客，必须等云端建档成功后再推预约（否则会报"只能为自己或名下客户预约"）
+      var _ready=_shareCustReady[custId];
+      var _push=function(){pushShareAppt(data);};
+      if(_ready)_ready.then(_push,function(e){toast("散客建档未同步到总部："+((e&&e.message)||e),"err");_push();});
+      else _push();
     }else{
       // 管理员：持久弹窗 + 语音播报 + 浏览器通知
       toast("预约已创建");
