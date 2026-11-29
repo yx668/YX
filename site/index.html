@@ -1588,8 +1588,10 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
           toast(res.message || '您今天已经预约过了，门店会联系您');
         } else if(c === 'ip_limit'){
           toast('提交太频繁，请稍后再试');
-        } else if(c === 'free_claim_only'){
-          toast('免费洗脸请通过股东分享链接领取');
+        } else if(c === 'not_unlocked'){
+          toast('还差人点开，满3人后再领取');
+        } else if(c === 'free_claimed'){
+          toast('这个手机号已经领取过免费洗脸了，每人只能领一次');
         } else if(c === 'bad_service'){
           toast('服务项目有误，请重新选择');
         } else if(c === 'invalid'){
