@@ -759,8 +759,8 @@ tr:hover td{background:#fafbfc}
               <tr><td style="width:46%"><b>导出备份</b><br><span class="hint">将所有数据保存为 JSON 文件，可在其他电脑导入使用</span></td><td style="text-align:right"><button class="btn btn-primary" type="button" onclick="exportData()">⬇ 导出 JSON 备份</button></td></tr>
               <tr><td><b>导入备份</b><br><span class="hint">从 JSON 备份文件恢复数据（会覆盖当前数据，请先导出）</span></td><td style="text-align:right"><button class="btn btn-ghost" type="button" onclick="document.getElementById('importFile').click()">⬆ 选择文件导入</button><input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importData(this)"></td></tr>
               <tr><td><b>载入示例数据</b><br><span class="hint">生成一份示例成员、项目与预约，方便快速体验功能</span></td><td style="text-align:right"><button class="btn btn-ghost" type="button" onclick="confirmLoadSample()">载入示例数据</button></td></tr>
-              <tr><td><b>清空全部数据</b><br><span class="hint">删除本机保存的所有数据，操作不可恢复</span></td><td style="text-align:right"><button class="btn btn-ghost-danger" type="button" onclick="confirmClear()">清空数据</button></td></tr>
-              <tr><td><b>清空预约与统计</b><br><span class="hint">清空预约/直购/出租、消费台账、套餐卡、退款记录、提现记录；保留客户档案、股东账号、服务项目与套餐定义</span></td><td style="text-align:right"><button class="btn btn-ghost-danger" type="button" onclick="clearTestData()">清空预约与统计</button></td></tr>
+              <tr><td><b>全店清空（连客户档案、股东账号一起删）</b><br><span class="hint">危险操作：会删光客户、股东、成员、项目、预约。需手动输入确认词才执行，建议先导出备份</span></td><td style="text-align:right"><button class="btn btn-ghost-danger" type="button" onclick="confirmClear()">全店清空</button></td></tr>
+              <tr><td><b>清空预约与统计（保留客户档案）</b><br><span class="hint">清空预约/直购/出租、消费台账、套餐卡、退款记录、提现记录；保留客户档案、股东账号、服务项目与套餐定义</span></td><td style="text-align:right"><button class="btn btn-ghost-danger" type="button" onclick="clearTestData()">清空预约与统计</button></td></tr>
             </table>
           </div>
         </div>
@@ -3500,6 +3500,10 @@ function scheduleUnmark(table,id){setTimeout(function(){unmarkDeleted(table,id);
 function isDeletedLocal(table,id){return !!(tomb[table]&&tomb[table][id]);}
 /* pull 时若发现墓碑 id 在云端仍存在（上次删除请求失败/断网），自动补删直到成功 */
 function retryDeleted(table,cloudRows){  if(!tomb[table])return;
+  /* 客户/成员：拉取侧一律不再向云端补删，只有用户手动点「删除」才会删云端（带明确单条 id）。
+     原因：曾出现整批客户在 0.03 秒内被同批请求删光（云端 9 人→0），这类"补删"一旦碰上接口异常/旧标签
+     就会放大成整表清空。墓碑到期自动失效即可，宁可让一条已删客户短暂残留，也不能凭空删真客户。 */
+  if(table==="customers"||table==="members")return;
   var _now=Date.now(),_LIM=20*60*1000;
   Object.keys(tomb[table]).forEach(function(id){
     var _ts=Number(tomb[table][id])||0;
@@ -3909,7 +3913,10 @@ var sched=res[3]&&res[3][0];
       // 客户删除跟随：云端确认过但现在已不存在（其他设备删除）→ 本地同步删（墓碑防复活）
       var custCloudIds={};
       (res[4]||[]).forEach(function(r){if(r&&r.id)custCloudIds[r.id]=1;});
-      DB.customers.forEach(function(c){if(_allowFollow("customers")&&c&&c.id&&!custCloudIds[c.id]&&cloudSelectedCustIds.indexOf(c.id)>=0)markDeleted("customers",c.id);});
+      /* 客户删除跟随：仅当本次云端确实返回了客户（>0 行）且某个已确认过的客户不在其中，才算"真被别人删了"。
+         云端返回 0 行时一律不跟随（哪怕连续两轮都空），否则一次异常空响应就会把全店客户批量判死。 */
+      var _custVisible=(res[4]||[]).length>0;
+      DB.customers.forEach(function(c){if(_custVisible&&_allowFollow("customers")&&c&&c.id&&!custCloudIds[c.id]&&cloudSelectedCustIds.indexOf(c.id)>=0)markDeleted("customers",c.id);});
       DB.customers=DB.customers.filter(function(c){return !(c&&c.name&&String(c.name).indexOf("__DEL__")===0);});
       cloudSelectedCustIds=(res[4]||[]).filter(function(r){return r&&r.id;}).map(function(r){return r.id;});
       var _custLocalSnap={};
@@ -9061,7 +9068,10 @@ if(!confirm("载入示例数据将覆盖当前全部数据（包含 4 位成员�
 }
 function confirmClear(){
   if(!canEdit()){toast("普通用户无权执行数据管理","err");return;}
-  if(!confirm("确定清空全部数据？此操作不可恢复，建议先导出备份。"))return;
+  var word=prompt("这是「全店清空」：会删光客户档案、股东账号、成员、项目、预约，且不可恢复。\n确定要执行请输入「清空」两个字：");
+  if(word===null)return;
+  if(String(word).trim()!=="清空"){toast("确认词不对，已取消","err");return;}
+  if(!confirm("最后确认：真的要把全店数据（含 9 位股东客户）全部删掉吗？"))return;
   if(cloudMode&&sess){
     var tables=["members","services","appointments","schedule","customers","consumptions"];
     var doClear=function(i){
