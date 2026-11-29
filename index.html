@@ -3911,9 +3911,9 @@ if(r.returned_at!=null){r.returnedAt=r.returned_at;delete r.returned_at;}
       var newAppts=cloudRows.filter(function(r){return r&&r.id&&!localApptIds[r.id]&&!shown[r.id];});
       if(newAppts.length&&isAdmin()){
         newAppts.forEach(function(a){
-          var detail="预约客户：「"+(a.client||"未知")+"」<br>预约时间："+(a.date||"")+" "+(a.time||"");
-          if(a.serviceId){var svc=serviceById(a.serviceId);if(svc)detail+="<br>预约项目："+svc.name;}
-          if(a.memberId){var mem=memberById(a.memberId);if(mem)detail+="<br>服务人员："+mem.name;}
+          var detail="预约客户：「"+esc(a.client||"未知")+"」<br>预约时间："+esc(a.date||"")+" "+esc(a.time||"");
+          if(a.serviceId){var svc=serviceById(a.serviceId);if(svc)detail+="<br>预约项目："+esc(svc.name);}
+          if(a.memberId){var mem=memberById(a.memberId);if(mem)detail+="<br>服务人员："+esc(mem.name);}
           $("apptNotifyDetail").innerHTML=detail;
           $("apptNotifyMask").classList.add("show");
           var speakText="您有一单客户预约需要处理。客户"+(a.client||"未知")+"，预约时间"+(a.date||"")+" "+(a.time||"");
