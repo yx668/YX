@@ -6538,8 +6538,19 @@ function promoPoolOf(ym){
   var gross=Math.max(0,promoR2(revenue-cost));
   return {revenue:promoR2(revenue),cost:promoR2(cost),gross:gross,pool:promoR2(gross*PROMO.poolRate)};
 }
+/* 总部号（店号）不参与分红池，也不出现在分红点台账；但佣金照常算（佣金走 promoPartners 全量） */
+function promoIsStoreAcct(c){
+  if(!c)return false;
+  if(c.isHq===true||c.is_hq===true||c.type==="store")return true;
+  var n=String(c.name||"").replace(/\s/g,"");
+  var ph=String(c.phone||"").replace(/\D/g,"");
+  return n==="总部号"||n==="总部"||ph==="18888888888";
+}
 function promoPartners(){
   return (DB.customers||[]).filter(function(c){return c.type==="shareholder"&&String(c.name||"").indexOf("__DEL__")!==0;});
+}
+function promoPoolPartners(){
+  return promoPartners().filter(function(c){return !promoIsStoreAcct(c);});
 }
 /* 注册赠送点：服务端已为每位推广伙伴初始化 1 点（2026-11-27 起 90 天）；
    拉取到精确记录时用记录值，未拉到时按统一有效期兜底，避免把“未取到”显示成 0 */
@@ -6551,7 +6562,7 @@ function promoGiftOf(cid,giftMap){
 }
 function promoTotalPoints(ym,giftMap){
   var t=0;
-  promoPartners().forEach(function(c){
+  promoPoolPartners().forEach(function(c){
     t+=promoGiftOf(c.id,giftMap)+promoDirectPointsOf(c.id,ym)+promoSelfPointsOf(c.id,ym);
   });
   return promoR2(t);
@@ -6724,9 +6735,10 @@ function renderPromoAdmin(){
       }).join("")+'</table>'):'<div class="hint">本月暂无直推成交。</div>';
   }
   var tb=$("promoPoints");
+  var poolAll=all.filter(function(r){return !promoIsStoreAcct(r.p);});
   if(tb){
     tb.innerHTML='<table><tr><th>推广伙伴</th><th>本月直推业绩</th><th>档位</th><th style="text-align:center">注册赠送点</th><th style="text-align:center">直推点</th><th style="text-align:right">本月自消费额</th><th style="text-align:center">自消费点</th><th style="text-align:center">有效点</th></tr>'+
-      all.map(function(r){
+      poolAll.map(function(r){
         var inc=r.inc;
         return '<tr><td><b>'+esc(r.p.name)+'</b><div class="hint">'+esc(r.p.phone||"")+'</div></td>'+
           '<td>'+fmtMoney(inc.perf)+'</td><td>'+inc.mult+' 倍</td>'+
@@ -6747,7 +6759,7 @@ function renderPromoAdmin(){
       '<div><div class="hint">全店总有效点</div><div style="font-size:20px;font-weight:700">'+tot.toFixed(1)+'</div></div>'+
       '</div>'+
       '<table style="margin-top:10px"><tr><th>推广伙伴</th><th style="text-align:center">有效点</th><th style="text-align:center">占比</th><th style="text-align:right">应发分红</th><th style="text-align:right">代扣个税</th><th style="text-align:right">实发</th></tr>'+
-      all.map(function(r){
+      poolAll.map(function(r){
         var inc=r.inc;
         return '<tr><td>'+esc(r.p.name)+'</td><td style="text-align:center">'+inc.valid.toFixed(1)+'</td>'+
           '<td style="text-align:center">'+(inc.total>0?(inc.ratio*100).toFixed(2):"0.00")+'%</td>'+
@@ -6770,7 +6782,7 @@ function settlePromoMonth(ym){
   if(!cloudCfg||!cloudCfg.url){toast("未连接云端，无法写入结算快照","err");return;}
   var pool=promoPoolOf(ym),all=promoAllRows(ym),tot=promoTotalPoints(ym,PROMO_GIFT);
   var rows=[];
-  all.forEach(function(r){
+  all.filter(function(r){return !promoIsStoreAcct(r.p);}).forEach(function(r){
     var inc=r.inc;
     rows.push({partner_id:r.p.id,gift:inc.gift,direct:inc.dpt,self:inc.spt,valid:inc.valid,
       ratio:tot>0?inc.valid/tot:0,gross:inc.gross,tax:inc.tax,net:inc.net});
