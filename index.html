@@ -5112,6 +5112,18 @@ function viewCustomerDetailForShare(cid){
   openCustomerConsumptionManager(cid);
 }
 
+var SHARE_REF_NAME={},SHARE_REF_BUSY={};
+function loadShareRefName(me){
+  if(!me||!me.referrer||SHARE_REF_NAME[me.referrer]||SHARE_REF_BUSY[me.referrer])return;
+  if(!shareSess||!shareSess.phone||!shareSess.pwdHash)return;
+  SHARE_REF_BUSY[me.referrer]=true;
+  sFetch("/rest/v1/rpc/share_referrer_name",{method:"POST",body:{p_phone:shareSess.phone,p_pwd_hash:shareSess.pwdHash}}).then(function(r){
+    SHARE_REF_BUSY[me.referrer]=false;
+    if(!r||!r.ok)return;
+    var nm=(typeof r.json==="string")?r.json:(r.json&&(r.json.name||r.json.referrer_name));
+    if(nm){SHARE_REF_NAME[me.referrer]=nm;try{renderShareBoard();}catch(e){}}
+  }).catch(function(){SHARE_REF_BUSY[me.referrer]=false;});
+}
 function renderShareBoard(){
   if(!shareSess)return;
   var me=customerById(shareSess.cid);
@@ -5127,12 +5139,15 @@ function renderShareBoard(){
   var ym=genShareYm();
   // 1) 个人信息卡 + 佣金与提现三数（新口径：固定 30% 纯利润）
   var ref=me.referrer?customerById(me.referrer):null;
+  /* 股东端本机只有自己的档案，介绍人档案不在本地 → 用云端 RPC 只取介绍人姓名，避免显示成「无」 */
+  var refName=ref?ref.name:(SHARE_REF_NAME[me.referrer]||"");
+  if(me.referrer&&!refName){loadShareRefName(me);refName="加载中…";}
   var _feeTotal=promoFeesTotal(me.id),_withdrawn=withdrawnTotal(me.id);
   var cs={total:_feeTotal,withdrawn:_withdrawn,pending:Math.max(0,Math.round((_feeTotal-_withdrawn)*100)/100)};
   var fInfo=promoFeesOf(me.id,ym);
   $("shareInfo").innerHTML='<div class="member-cell"><span class="avatar" style="background:'+esc(me.color||"#d97706")+'">'+esc((me.name||"?")[0])+"</span>"+
     '<div class="info"><div class="name">'+esc(me.name)+' <span class="tag tag-warn">共享股东</span></div>'+
-    '<div class="role">电话：'+(esc(me.phone)||"-")+(ref?("　介绍人："+esc(ref.name)):("　介绍人：无"))+"</div></div></div>"+
+    '<div class="role">电话：'+(esc(me.phone)||"-")+(me.referrer?("　介绍人："+esc(refName||"加载中…")):("　介绍人：无"))+"</div></div></div>"+
     '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">'+
     '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:var(--primary);line-height:1.2">30%</div><div class="hint" style="margin-top:4px">推广佣金比例</div></div>'+
     '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:#16a34a;line-height:1.2">'+fmtMoney(fInfo.fee)+'</div><div class="hint" style="margin-top:4px">本月佣金</div></div>'+
