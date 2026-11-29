@@ -3913,7 +3913,8 @@ if(r.returned_at!=null){r.returnedAt=r.returned_at;delete r.returned_at;}
           try{localStorage.setItem(SHOWN_KEY,JSON.stringify(shown));}catch(e){}
         });
       }
-      cloudSelectedApptIds=cloudRows.map(function(r){return r.id;});
+      // 空响应时保留上一次的确认名单：连续两次空拉取后才能判定"云端真的没了"，据此跟随删除本地残留
+      if(cloudRows.length)cloudSelectedApptIds=cloudRows.map(function(r){return r.id;});
 var sched=res[3]&&res[3][0];
       DB.schedule=sched?{id:sched.id||"00000000-0000-0000-0000-000000000001",date:sched.date||"",shift:sched.shift||"morning",start:sched.start||"09:00",end:sched.end||"20:00"}:DB.schedule||{id:"00000000-0000-0000-0000-000000000001",date:"",shift:"morning",start:"09:00",end:"20:00"};
       // 客户删除跟随：云端确认过但现在已不存在（其他设备删除）→ 本地同步删（墓碑防复活）
@@ -9254,8 +9255,18 @@ function clearTestData(){
   };
   if(cloudMode&&sess){
     var tables=["appointments","consumptions","packagebuys","refunds","withdrawals"];
+    var doSettle=function(){
+      // 同步清掉本月结算单：订单已删，结算数字不能继续发给股东
+      cloudSelect("bonus_settlement?select=id&month=eq."+encodeURIComponent(curYm())).then(function(rows){
+        var ids=(rows||[]).map(function(r){return r.id;});
+        if(ids.length)return cloudDeleteRows("bonus_settlement",ids);
+      }).catch(function(){}).then(function(){
+        doLocal();
+        try{if(isAdmin())promoPushSnapshot(curYm());}catch(e){}
+      });
+    };
     var doClear=function(i){
-      if(i>=tables.length){doLocal();return;}
+      if(i>=tables.length){doSettle();return;}
       var tb=tables[i];
       cloudSelect(tb+"?select=id").then(function(rows){
         var ids=(rows||[]).map(function(r){return r.id;});
