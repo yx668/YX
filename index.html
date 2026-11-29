@@ -3497,7 +3497,19 @@ function unmarkDeleted(table,id){if(tomb[table]){delete tomb[table][id];saveTomb
    若在快照返回前就清除墓碑，该行会被合并回本地并经 queuePush 补推回云端，造成"删了又复活"。
    因此统一延迟 30 秒（覆盖完整拉取周期 + 余量）后再清除，期间 pull 合并仍过滤该行。 */
 function scheduleUnmark(table,id){setTimeout(function(){unmarkDeleted(table,id);},30000);}
-function isDeletedLocal(table,id){return !!(tomb[table]&&tomb[table][id]);}
+function isDeletedLocal(table,id){
+  if(tomb[table]&&tomb[table][id])return true;
+  /* 多标签页：另一个后台页刚删除的行，墓碑只写进了 localStorage，本页内存 tomb 可能还是旧的。
+     推送前现读一次最新墓碑，避免本页把别页已删的预约又补推回云端（删了又复活）。 */
+  try{
+    var v=localStorage.getItem(TOMB_KEY);
+    if(v){
+      var t=JSON.parse(v);
+      if(t&&t[table]&&t[table][id]){tomb=t;return true;}
+    }
+  }catch(e){}
+  return false;
+}
 /* pull 时若发现墓碑 id 在云端仍存在（上次删除请求失败/断网），自动补删直到成功 */
 function retryDeleted(table,cloudRows){  if(!tomb[table])return;
   /* 客户/成员：拉取侧一律不再向云端补删，只有用户手动点「删除」才会删云端（带明确单条 id）。
