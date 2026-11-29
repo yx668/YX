@@ -9707,8 +9707,8 @@ function openConsumptionModalFromCC(){
       if(!q || q.ok !== true){ box.innerHTML = '名额读取失败，点「生成分享码」会自动重试。'; return q; }
       var left = +q.remaining || 0, limit = +q.limit || 6, used = +q.used || 0;
       box.innerHTML = left > 0
-        ? '本月免费名额剩余 <b style="color:#16a34a">' + left + '</b> / ' + limit + '（已领取 ' + used + ' 个，7 天未到店核销会自动退回名额）'
-        : '<span style="color:#b02a2e;font-weight:700">本月免费赠送次数已用完</span>：再分享的链接只打开官网，不带免费领取（有客户 7 天未到店核销，名额会自动退回）';
+        ? '本月可赠送免费洗脸名额剩余 <b style="color:#16a34a">' + left + '</b> / ' + limit + '（已领取 ' + used + ' 个）'
+        : '<span style="color:#b02a2e;font-weight:700">本月可赠送免费洗脸名额已送完</span>：再分享只打开官网，不含免费领取';
       if(btn) btn.textContent = left > 0 ? ('生成分享码（剩 ' + left + ' 个名额）') : '生成普通分享码';
       return q;
     });
@@ -9811,7 +9811,7 @@ function openConsumptionModalFromCC(){
             '<div style="flex:1;min-width:220px">' +
               '<div style="font-size:15px;font-weight:600;margin-bottom:8px">' + esc(s.name || '') + (plain ? ' 的官网分享图' : ' 的专属邀请图') + '</div>' +
               '<div class="hint" style="margin-bottom:12px">' + (plain
-                ? '本月免费名额已送完，这张是普通分享：客户扫码只打开官网首页，看不到免费领取入口。'
+                ? '本月可赠送免费洗脸名额已送完，这张是普通分享：客户扫码只打开官网首页，看不到免费领取入口。'
                 : '发朋友圈或直接发给客户：对方扫码先打开官网，页面最底部点「立即领取」就填姓名手机号，提交后自动挂到您名下。') + '</div>' +
               '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
                 '<button class="btn btn-primary btn-sm" type="button" id="msSave">保存图片</button>' +
@@ -10015,7 +10015,7 @@ function openConsumptionModalFromCC(){
           btn.disabled = false; btn.style.opacity = '1'; btn.textContent = '立即领取';
           var code = String(j.code || '');
           if(code === 'quota_full'){
-            msg.textContent = '本月免费名额已经被别人领完了，请联系分享股东';
+            msg.textContent = '本月可赠送免费洗脸名额已经被别人领完了，请联系分享股东';
           } else if(code === 'dup'){
             msg.textContent = '这个手机号已经领取过免费洗脸了，每人只能领一次';
           } else if(code === 'bad_ref'){
