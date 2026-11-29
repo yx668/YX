@@ -4145,9 +4145,9 @@ function pushAll(){
     var custSet={};DB.customers.forEach(function(c){if(!c||!c.id)return;if(c.name&&String(c.name).indexOf("__DEL__")===0)return;if(isDeletedLocal("customers",c.id))return;custSet[c.id]=1;});
     var apptRows=DB.appointments.filter(function(a){return !isDeletedLocal("appointments",a.id)&&!cloudRowNewer("appointments",a);}).map(function(a){
       var x=apptToCloudRow(a,now);
-      if(x.memberId&&!memSet[x.memberId])x.memberId=null;
+      if(x.member_id&&!memSet[x.member_id])x.member_id=null;
       // 客户已在本地删除/云端不存在 → 清空外键，避免整批同步被 appointments_customer_id_fkey 卡死
-      if(x.customerId&&!custSet[x.customerId])x.customerId=null;
+      if(x.customer_id&&!custSet[x.customer_id])x.customer_id=null;
       return x;
     });
     var custRows=DB.customers.filter(function(c){return !isDeletedLocal("customers",c.id)&&!(c.name&&String(c.name).indexOf("__DEL__")===0)&&!cloudRowNewer("customers",c);}).map(function(c){
