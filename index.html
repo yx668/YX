@@ -5178,10 +5178,11 @@ function renderShareBoard(){
         '<div class="hint" style="margin-top:6px">已退款的套餐卡保留记录，不再可核销；剩余次数与预拿佣金同步取消。</div>';
     }
   }
-  // 4) 我的套餐与预约：本人作为客户的记录（管理员/他人可代登记；含苗衣出租）
-  var selfApps=DB.appointments.filter(function(a){return a.customer_id===me.id&&a.status!=="cancelled"&&a.kind!=="direct";})
-    .sort(function(x,y){return x.date<y.date?-1:1;});
-  if($("shareSelfCnt"))$("shareSelfCnt").textContent="套餐 "+myPkgs.length+" 张"+(myPkgsAll.length-myPkgs.length?("（已退款 "+(myPkgsAll.length-myPkgs.length)+" 张）"):"")+" · 预约 "+selfApps.length+" 条";
+  /* 我的预约记录：本人预约 + 直接购买（含套餐购买）全部并入这一张表，股东一个视角看全；
+     直购单单独标注「直购」，项目列显示实际购买内容。 */
+  var selfApps=DB.appointments.filter(function(a){return a.customer_id===me.id&&a.status!=="cancelled";})
+    .sort(function(x,y){var A=(x.date||"")+" "+(x.time||""),B=(y.date||"")+" "+(y.time||"");return A<B?1:(A>B?-1:0);});
+  if($("shareSelfCnt"))$("shareSelfCnt").textContent="套餐 "+myPkgs.length+" 张"+(myPkgsAll.length-myPkgs.length?("（已退款 "+(myPkgsAll.length-myPkgs.length)+" 张）"):"")+" · 预约/直购 "+selfApps.length+" 条";
   if(!selfApps.length){
     $("shareSelf").innerHTML='<div class="empty"><div class="big">📅</div><h3>暂无本人预约记录</h3><p>您作为客户的预约与消费会显示在这里（由门店管理员或他人为您登记）。</p></div>';
   }else{
@@ -5189,7 +5190,15 @@ function renderShareBoard(){
     selfApps.forEach(function(a){
       var sv=a.serviceId?serviceById(a.serviceId):null;
       var stm=statusMap[a.status]||["未知","tag-gray"];
-      var label=a.kind==="rent"?(sv?sv.name:"苗衣出租"):(sv?sv.name:"预约");
+      var label;
+      if(a.kind==="direct"){
+        var its=(a.items||[]).filter(function(i){return !!i;});
+        var nm=its.map(function(i){return i.name||"";}).filter(Boolean).join("、");
+        label="直接购买"+(nm?" · "+nm:"");
+        if(a.pkgBuyOnly)label="套餐购买 · "+((a.items||[]).filter(function(i){return i.kind==="pkg";}).map(function(i){return i.name;}).join("、")||nm||"套餐");
+      }else{
+        label=a.kind==="rent"?(sv?sv.name:"苗衣出租"):(sv?sv.name:"预约");
+      }
       var payTag=((a.status==="done"||(a.kind==="rent"&&a.status==="returned"))&&(+a.amount||0)>0)?" <span class=\"tag tag-green\">已收款 "+fmtMoney(a.amount)+"</span>":"";
       sh+="<tr><td>"+a.date+"</td><td>"+esc(a.time)+"</td><td>"+esc(label)+"</td>"+
         '<td><span class="tag '+stm[1]+'">'+stm[0]+"</span></td>"+
@@ -6691,8 +6700,15 @@ function renderSharePromo(me,ym){
        不能停在结算单快照上；奖金池/占比/分红/税/实发仍取结算单（那才是已发布的分配结果）。 */
     var sDelta=S?promoR2(inc.spt-(+S.points_self||0)):0;
     var validPts=S?promoR2((+S.points_gift||0)+(+S.points_direct||0)+inc.spt):inc.valid;
-    var storeTotal=S?(+S.total_points||0):null,storePool=S?(+S.pool_amount||0):null;
-    var myRatio=S?(+S.ratio||0):null;
+    var storeTotal=null,storePool=null,myRatio=null;
+    if(S){storeTotal=(+S.total_points||0);storePool=(+S.pool_amount||0);myRatio=(+S.ratio||0);}
+    else{
+      /* 未出结算单时：全店总有效点 / 我的占比 / 本月奖金池 用实时同步数据算出来给股东看，
+         只有"本月可分红/个税/实发"三项保持「待结算」，避免股东看到的是空白。 */
+      storeTotal=promoTotalPoints(ym);
+      var _pl=promoPoolOf(ym);storePool=_pl.pool;
+      myRatio=storeTotal>0?promoR2(validPts/storeTotal):0;
+    }
     var myGross=S?(+S.gross_amount||0):null;
     var myTax=S?(+S.tax_amount||0):null;
     var myNet=S?(+S.net_amount||0):null;
@@ -6703,7 +6719,7 @@ function renderSharePromo(me,ym){
     var syncTxt=settleTxt||(PROMO_SYNC_AT
       ?('全店数据已于 '+new Date(PROMO_SYNC_AT).toTimeString().slice(0,5)+' 从云端同步')
       :(online?'尚未同步全店数据，当前为打开页面时的本机缓存':'离线：当前为本机缓存数据'));
-    var warnTxt=(!S&&online)?'⚠ 本月分红尚未结算：全店点数、占比、分红以管理员发布的结算单为准，这里不做本机测算（避免别的股东数据没同步时算出虚高占比）。':'';
+    var warnTxt=(!S&&online)?'⚠ 本月分红尚未出结算单：全店总有效点、我的占比、本月奖金池为实时同步值；本月可分红、个税、实发待管理员结算后显示。':'';
     var singleTxt='';
     box2.innerHTML=
       '<div style="display:flex;gap:10px;flex-wrap:wrap">'+
