@@ -953,6 +953,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
   // ===== 领取预约写库（进管理系统工作台 / 预约日历）：与浏览量共用同一套云端配置 =====
   var BOOK = { on: !!(STATS.url && STATS.key), url: STATS.url, key: STATS.key };
   var SVC_ID = {
+    '苗衣租售': 'e003a302-73df-4745-b8c4-ab9489fa9330',
     '面部清洁': '52ee8a1e-e7dc-4b88-b387-96e25d8665fa',
     '面部修复': '927c4321-e4a8-435e-a25c-849d2969155f',
     '胯部塑形': 'c5a89e62-37c3-4a5b-80ba-9b97d2d43628',
@@ -1517,23 +1518,21 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
       .catch(function(e){ console.warn('建档失败：' + (e && e.message)); return null; });
   }
 
-  function pushAppointment(row){
-    return fetch(BOOK.url.replace(/\/+$/, '') + '/rest/v1/appointments', {
+  // 官网预约统一走云端函数：同手机号 24 小时 1 次、同 IP 每分钟最多 3 次，超了直接拒绝
+  function pushAppointment(payload){
+    return fetch(BOOK.url.replace(/\/+$/, '') + '/rest/v1/rpc/site_book_appt', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'apikey': BOOK.key,
-        'Authorization': 'Bearer ' + BOOK.key,
-        'Prefer': 'return=minimal'
+        'Authorization': 'Bearer ' + BOOK.key
       },
-      body: JSON.stringify([row])
+      body: JSON.stringify(payload)
     }).then(function(r){
       return r.text().then(function(tx){
-        var dup = String(tx || '').indexOf('dup_free_claim') >= 0;
-        if(!r.ok){ console.warn('预约入库失败：' + r.status + ' ' + tx); }
-        return { ok: r.ok, dup: dup };
+        try{ return JSON.parse(tx) || {}; }catch(e){ return { ok:false, code:'http' }; }
       });
-    }).catch(function(e){ console.warn('预约入库失败：' + (e && e.message)); return { ok: false, dup: false }; });
+    }).catch(function(e){ console.warn('预约入库失败：' + (e && e.message)); return { ok:false, code:'net' }; });
   }
 
   // 表单提交：配好云端就入库，没配就按演示跑
@@ -1555,49 +1554,55 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
     var code = localStorage.getItem('sy_share_code') || '';
     var okMsg = '已提交：' + name + ' · ' + svc + '。门店排好时间会联系你，到店核对手机号。';
 
-    if(BOOK.on){
-      var row = {
-        id: uuid4(),
-        date: viewsToday(),
-        time: '', duration: null,
-        service_id: SVC_ID[svc] || null, member_id: null,
-        client: name, phone: phone,
-        note: (note ? note + '；' : '') + '项目：' + svc + (people ? '；' + people : '') + (code ? '；分享码 ' + code : ''),
-        status: 'pending', amount: null, pay_method: null, paid_at: null,
-        customer_id: null, kind: 'site', referrer: SITE_REF || null,
-        items: null,
-        updated_at: new Date().toISOString()
-      };
-      toast('正在提交…');
-      var pushNow = function(cid){
-        row.customer_id = cid || null;
-        pushAppointment(row).then(function(res){
-          if(res.dup){ toast('这个手机号已经领取过免费洗脸了，每人只能领一次'); return; }
-          toast(res.ok ? okMsg : '提交没成功，请加微信或到店登记，门店人工记下');
-        });
-      };
-      // 免费洗脸：同一个手机号只能领一次（先查云端，数据库还有兜底拦截）
-      if(note && note.indexOf('免费洗脸') >= 0){
-        siteGiftCheck(phone).then(function(claimed){
-          if(claimed){ toast('这个手机号已经领取过免费洗脸了，每人只能领一次'); return; }
-          ensureCustomer(name, phone, SITE_REF).then(pushNow, function(){ pushNow(null); });
-        });
-        return;
+    var finishBooking = function(){
+      form.reset();
+      if(svcEl){ svcEl.disabled = false; }
+      if(bookingModal){ bookingModal.classList.remove('on'); }
+      // 这张分享码用掉了，下次要重新分享
+      var usedCode = localStorage.getItem('sy_share_code');
+      if(usedCode){
+        if(shareReal){ shareRpc('share_book', { p_code: usedCode }).catch(function(){}); }
+        localStorage.removeItem('sy_share_code');
       }
-      ensureCustomer(name, phone, SITE_REF).then(pushNow, function(){ pushNow(null); });
-    } else {
-      toast('演示提交成功：' + name + ' · ' + svc + '。门店会另行通知时间，到店核对手机号。');
+    };
+
+    if(BOOK.on){
+      toast('正在提交…');
+      pushAppointment({
+        p_name: name,
+        p_phone: phone,
+        p_service: svc,
+        p_service_id: SVC_ID[svc] || null,
+        p_note: note,
+        p_people: people,
+        p_code: code,
+        p_ref: SITE_REF || ''
+      }).then(function(res){
+        if(res && res.ok){
+          toast(okMsg);
+          finishBooking();
+          return;
+        }
+        var c = res && res.code;
+        if(c === 'phone_limit'){
+          toast(res.message || '您今天已经预约过了，门店会联系您');
+        } else if(c === 'ip_limit'){
+          toast('提交太频繁，请稍后再试');
+        } else if(c === 'free_claim_only'){
+          toast('免费洗脸请通过股东分享链接领取');
+        } else if(c === 'bad_service'){
+          toast('服务项目有误，请重新选择');
+        } else if(c === 'invalid'){
+          toast('请填写姓名和正确的手机号');
+        } else {
+          toast('提交没成功，请加微信或到店登记，门店人工记下');
+        }
+      });
+      return;
     }
 
-    form.reset();
-    if(svcEl){ svcEl.disabled = false; }
-    if(bookingModal){ bookingModal.classList.remove('on'); }
-    // 这张分享码用掉了，下次要重新分享
-    var usedCode = localStorage.getItem('sy_share_code');
-    if(usedCode){
-      if(shareReal){ shareRpc('share_book', { p_code: usedCode }).catch(function(){}); }
-      localStorage.removeItem('sy_share_code');
-    }
+    toast('演示提交成功：' + name + ' · ' + svc + '。门店会另行通知时间，到店核对手机号。');
+    finishBooking();
   });
 })();
 </script>
