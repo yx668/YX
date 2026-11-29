@@ -5689,6 +5689,10 @@ if(a.due_date!=null){a.dueDate=a.due_date;delete a.due_date;}
       if(x&&x.id&&!cloudApptIds[x.id]&&shareConf.indexOf(x.id)>=0)markDeleted("appointments",x.id);
     });
     try{localStorage.setItem(SHARE_CONF_KEY,JSON.stringify(appt.map(function(x){return x.id;})));}catch(e){}
+  }else if(shareConf.length){
+    // 云端确实一条都没有（管理员已整表清空）→ 上次确认过的预约全部跟随删除，避免股东端留着旧单
+    shareConf.forEach(function(id){markDeleted("appointments",id);});
+    try{localStorage.removeItem(SHARE_CONF_KEY);}catch(e){}
   }
   // 预约墓碑 → 关联台账本地删
   if(DB.consumptions)DB.consumptions=DB.consumptions.filter(function(o){
