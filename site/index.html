@@ -947,7 +947,8 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
   var STATS = {
     url: 'https://ryubnhwyqzicpvnrvgcn.supabase.co',
     key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ5dWJuaHd5cXppY3B2bnJ2Z2NuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTExNjIwMjIsImV4cCI6MjEwNjczODAyMn0.NtcRy9tAc1xe5VyoFmn-fA5cttMHPAx0Rh_eue24050',
-    table: 'site_visits'
+    table: 'site_visits',
+    read: 'site_visits_public'
   };
 
   // ===== 领取预约写库（进管理系统工作台 / 预约日历）：与浏览量共用同一套云端配置 =====
@@ -978,7 +979,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
     return h;
   }
   function viewsCount(qs){
-    return fetch(STATS.url + '/rest/v1/' + STATS.table + '?select=id' + qs, {
+    return fetch(STATS.url + '/rest/v1/' + STATS.read + '?select=id' + qs, {
       headers: viewsHeaders({ 'Prefer': 'count=exact', 'Range-Unit': 'items', 'Range': '0-0' })
     }).then(function(r){
       if(!r.ok) throw new Error('count ' + r.status);
@@ -1070,7 +1071,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
     var box = document.getElementById('visitorList');
     if(!box || !STATS.url || !STATS.key) return;
     var since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-    fetch(STATS.url + '/rest/v1/' + STATS.table + '?select=created_at,city,path&created_at=gte.' + encodeURIComponent(since) + '&order=created_at.desc&limit=80', { headers: viewsHeaders() })
+    fetch(STATS.url + '/rest/v1/' + STATS.read + '?select=created_at,city,path&created_at=gte.' + encodeURIComponent(since) + '&order=created_at.desc&limit=80', { headers: viewsHeaders() })
       .then(function(r){ return r.ok ? r.json() : []; })
       .then(function(rows){
         var seen = {}, list = [];
