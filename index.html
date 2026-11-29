@@ -6993,8 +6993,8 @@ function renderCustomers(){
     el.innerHTML='<div class="empty"><div class="big">👤</div><h3>没有匹配的客户</h3><p>点击右上角「新增客户」建立客户档案，或在新建预约时登记客户并绑定介绍人</p></div>';
     return;
   }
-  var html="<table><tr><th class=\"tip\" title=\"点击查看客户详情\">客户</th><th>身份</th><th>归属介绍人</th><th>联系电话</th><th style=\"text-align:right\">操作</th></tr>";
-  list.forEach(function(c){
+  var html='<table><tr><th class="tip" title="点击查看客户详情">客户（共 '+list.length+' 人）</th><th>身份</th><th>归属介绍人</th><th>联系电话</th><th style="text-align:right">操作</th></tr>';
+  list.forEach(function(c,ci){
     var cnt=DB.appointments.filter(function(a){return (a.customer_id&&a.customer_id===c.id)||((!a.customer_id)&&a.client===c.name);}).length;
     var spentC=DB.appointments.reduce(function(s,a){return s+((a.customer_id&&a.customer_id===c.id&&isPaidAppt(a))?(+a.amount||0):0);},0);
     var acts=canEdit()?
@@ -7004,7 +7004,7 @@ function renderCustomers(){
     acts='<button class="btn btn-primary btn-xs" type="button" title="为该客户快速新建预约" onclick="quickBookFor(\''+c.id+'\')">预约</button>'+acts;
     var nameClick='onclick="viewCustomerDetailForShare(\''+c.id+'\')" style="cursor:pointer;color:var(--primary);text-decoration:underline" title="点击查看客户详情（预约记录、消费）"';
     html+='<tr><td><div class="member-cell"><span class="avatar" style="background:'+esc(c.color||"#6b7280")+'">'+esc((c.name||"?")[0])+"</span>"+
-      '<div class="info"><div class="name" '+nameClick+'>'+esc(c.name)+' <span class="tag tag-green" title="已拿佣金：该推广伙伴名下直推客户成交累计产生的 30% 佣金">💰 已赚 '+fmtMoney(promoFeesTotal(c.id))+'</span></div>'+(c.note?'<div class="role">'+esc(c.note)+"</div>":"")+"</div></div></td>"+
+      '<div class="info"><div class="name" '+nameClick+'><b style="color:var(--text-3);font-weight:700;margin-right:2px">'+(ci+1)+'.</b>'+esc(c.name)+' <span class="tag tag-green" title="已拿佣金：该推广伙伴名下直推客户成交累计产生的 30% 佣金">💰 已赚 '+fmtMoney(promoFeesTotal(c.id))+'</span></div>'+(c.note?'<div class="role">'+esc(c.note)+"</div>":"")+"</div></div></td>"+
       "<td>"+custTypeTag(c)+(c.login_enabled?' <span class="tag tag-blue" title="已开通登录账号">🔐 可登录</span>':"")+"</td>"+
       "<td>"+custChainHtml(c)+"</td>"+
       "<td>"+(esc(c.phone)||'<span class="hint">-</span>')+"</td>"+
