@@ -6780,6 +6780,7 @@ function promoAllRows(ym){
 }
 function renderPromoAdmin(){
   if(!isAdmin())return;
+  try{promoPushSnapshot(curYm());}catch(e){}
   var ym=curYm(),pool=promoPoolOf(ym),all=promoAllRows(ym);
   var totalFee=0,ordersN=0;
   all.forEach(function(r){totalFee+=r.fees.fee;ordersN+=r.fees.rows.length;});
