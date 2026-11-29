@@ -4042,6 +4042,7 @@ var sched=res[3]&&res[3][0];
       renderAll();
       updateCloudUI();
       cloudConnected=true;updateCloudUI();
+      try{promoPushSnapshot(curYm());}catch(e){}
       syncBusy=false;
       queuePush(); // 拉取完成后补推本地最新状态（防上推被拉取时序打断导致云端旧值长期覆盖）
       startCloudSync();
@@ -4208,6 +4209,7 @@ function pushAll(){
     if(!jobs.length)return Promise.resolve();
     return Promise.all(jobs).then(function(){
       cloudConnected=true;updateCloudUI();
+      try{if(isAdmin())promoPushSnapshot(curYm());}catch(e){}
       // consumptions 依赖 appointments.id 外键，必须等基础表全部成功后再串行推送
       if(isAdmin()){
         var apptIds={};(DB.appointments||[]).forEach(function(a){if(a&&a.id)apptIds[a.id]=true;});
@@ -6706,7 +6708,7 @@ function promoLoadSnapshot(ym,force){
 function promoPushSnapshot(ym){
   var online=false;try{online=!!(cloudMode&&sess&&typeof isAdmin==="function"&&isAdmin());}catch(e){online=false;}
   if(!online)return Promise.resolve(false);
-  if(PROMO_SNAP_PUSH_AT&&(Date.now()-PROMO_SNAP_PUSH_AT)<60000)return Promise.resolve(false);
+  if(PROMO_SNAP_PUSH_AT&&(Date.now()-PROMO_SNAP_PUSH_AT)<20000)return Promise.resolve(false);
   PROMO_SNAP_PUSH_AT=Date.now();
   var tp=promoR2(promoTotalPoints(ym)),pool=promoR2(promoPoolOf(ym).pool);
   var body=[{month:ym,total_points:tp,pool_amount:pool,updated_at:new Date().toISOString()}];
