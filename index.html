@@ -5947,7 +5947,13 @@ function afterLogin(){
   try{
     var _snap=JSON.parse(localStorage.getItem("bkgbook_admin_db_snap_v1")||"null");
     if(_snap&&_snap.customers&&_snap.customers.length>(DB.customers||[]).length){
-      DB=_snap;saveDB();localStorage.removeItem("bkgbook_admin_db_snap_v1");
+      // 只还原档案类数据（客户/成员/项目/套餐定义），预约/台账/套餐卡以云端拉取为准，
+      // 避免股东会话期间管理员已在后台删除的单据被旧快照带回来、再次推上云
+      DB.customers=_snap.customers||DB.customers;
+      if(_snap.members&&_snap.members.length)DB.members=_snap.members;
+      if(_snap.services&&_snap.services.length)DB.services=_snap.services;
+      if(_snap.packages&&_snap.packages.length)DB.packages=_snap.packages;
+      saveDB();localStorage.removeItem("bkgbook_admin_db_snap_v1");
     }else if(_snap){localStorage.removeItem("bkgbook_admin_db_snap_v1");}
   }catch(e){}
   fetchMyProfile().catch(function(){myRole="user";}).then(function(){
