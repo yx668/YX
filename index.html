@@ -659,7 +659,7 @@ tr:hover td{background:#fafbfc}
       <!-- 官网内容 -->
       <section class="page" id="page-site">
         <div class="section">
-          <div class="section-head"><div><h2>官网文字</h2><div class="desc">在这里改，点最下面「保存」后官网刷新即可看到；留空或恢复成默认值＝用官网自带文案</div></div><button class="btn btn-ghost btn-sm" type="button" onclick="loadSiteContent()">从云端重新读取</button></div>
+          <div class="section-head"><div><h2>官网文字</h2><div class="desc">在这里改，点最下面「保存」后官网刷新即可看到；某一项留空＝删掉官网对应的那段文字（不是恢复默认）</div></div><button class="btn btn-ghost btn-sm" type="button" onclick="loadSiteContent()">从云端重新读取</button></div>
           <div class="section-body" id="siteTextForm"><div class="hint">正在读取云端内容…</div></div>
         </div>
         <div class="section">
@@ -4939,7 +4939,7 @@ function renderSiteForm(force){
   var buf="",last="";
   SITE_FIELDS.forEach(function(f){
     if(f.g!==last){buf+='<div style="grid-column:1/-1;margin:20px 0 8px;font-weight:700;color:#0f766e;font-size:13px;border-left:3px solid #0f766e;padding-left:8px">'+siteEsc(f.g)+'</div>';last=f.g;}
-    var v=cur[f.k]==null?"":String(cur[f.k]);
+    var v=cur[f.k]==null?"":String(cur[f.k]);if(v==="[[SITE_EMPTY]]")v="";
     var dft=String(SITE_DEF[f.k]||"");var long=(dft.length>36||v.length>36||dft.indexOf("\n")>=0||v.indexOf("\n")>=0);
     buf+='<div class="form-item full" style="margin-bottom:10px">'
       +'<label style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span>'+siteEsc(f.l)+'</span><span style="font-weight:400;color:#94a3b8;font-size:11px">'+siteEsc(f.k)+'</span></label>'
@@ -5000,8 +5000,8 @@ function saveSiteContent(){
   SITE_FIELDS.forEach(function(f){
     var el=$(siteId(f.k));if(!el)return;
     var v=el.value==null?"":String(el.value);
-    data[f.k]=v;                                  // 一律写入：清空或改回默认值都要能存进去
-    if(v!==String(SITE_DEF[f.k]||""))n++;
+    data[f.k]=v===""?"[[SITE_EMPTY]]":v;          // 留空＝写入删除标记，官网据此真删；非空一律写入
+    if(data[f.k]!==String(SITE_DEF[f.k]||""))n++;
   });
   SITE_IMG.forEach(function(f){if(siteImgs[f.k]){data["img."+f.k]=siteImgs[f.k];n++;}});
   toast("正在保存…");
