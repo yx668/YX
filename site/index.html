@@ -752,6 +752,29 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
 @media(max-width:767px){
   .about-scroll{height:260px;overflow:hidden}
 }
+
+/* ===== v6：签约图改股东端截图 / 板块上移 / 左对齐 ===== */
+.jd-frame figure{aspect-ratio:9/16}
+.jd-frame img{object-fit:cover}
+
+.join{padding-top:44px !important;padding-bottom:64px !important}
+#store{padding-top:48px !important}
+@media(min-width:768px){
+  .join{padding-top:64px !important;padding-bottom:88px !important}
+  #store{padding-top:72px !important}
+}
+
+.jd-eye{text-align:left}
+.jd-h{text-align:left}
+.jd-hook{text-align:left;margin-left:0;margin-right:0;max-width:30em}
+#store .section-head{align-items:flex-start;text-align:left;margin-bottom:38px}
+#store .section-head .lead{max-width:34em}
+
+#store .section-head .lead{text-align:left}
+#store .section-head{display:flex}
+
+
+#store .h2::after{margin-left:0;margin-right:auto}
 </style>
 </head>
 <body>
@@ -1066,11 +1089,10 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
 
     <div class="jd-gal">
       <div class="jd-sign">
-        <div class="jd-frame"><figure><img src="assets/join-sign1.jpg" alt="到店签书面协议" data-ci="s1"></figure></div>
-        <div class="jd-frame"><figure><img src="assets/join-sign2.jpg" alt="到店签书面协议" data-ci="s2"></figure></div>
-        <div class="jd-frame"><figure><img src="assets/join-sign3.jpg" alt="到店签书面协议" data-ci="s3"></figure></div>
+        <div class="jd-frame"><figure><img src="assets/join-live1.jpg" alt="股东端 · 我推广的客户" data-ci="s1"></figure></div>
+        <div class="jd-frame"><figure><img src="assets/join-live2.jpg" alt="股东端 · 推广佣金与分红点" data-ci="s2"></figure></div>
+        <div class="jd-frame"><figure><img src="assets/join-live3.jpg" alt="股东端 · 专属分享码与免费洗脸名额" data-ci="s3"></figure></div>
       </div>
-      <div class="jd-cap" style="margin-top:10px">到店签书面协议，权益写清楚再开始</div>
     </div>
 
     <div class="jd-end">
