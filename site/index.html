@@ -790,6 +790,9 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
 .deals-box::before,.deals-box::after{height:18px !important}
 .deals-track{animation:dealUp 42s linear infinite !important}
 .deals-box:hover .deals-track{animation-play-state:paused !important}
+
+p[data-c]:empty{display:none}
+.about-quote p:empty{display:none}
 </style>
 </head>
 <body>
@@ -861,7 +864,7 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
     </div>
     <div class="about-grid">
       <div class="about-quote">
-        <p>无银无花不成姑娘，无绣无彩不成盛装。</p>
+        <p data-c="about.quote">无银无花不成姑娘，无绣无彩不成盛装。</p>
         <span>苗族银绣 · 隆林德峨</span>
       </div>
       <div class="about-body">
@@ -2128,7 +2131,8 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
   function render(data){
     Object.keys(data).forEach(function(k){
       var v=data[k];
-      if(v===null||v===undefined||v==="")return;
+      if(v===null||v===undefined)return;
+      if(v===""&&k.indexOf("img.")===0)return; // 图片留空则不改，文字留空按“清空”处理
       if(k==="price.rows"){ buildPrice(v); return; }
       if(k.indexOf("img.")===0){
         var imgs=document.querySelectorAll('[data-ci="'+k.slice(4)+'"]');
