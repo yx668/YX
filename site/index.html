@@ -172,6 +172,166 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
   .price-table col:nth-child(4){width:32%}
 }
 
+/* ---------- 共享股东 · 零投资加入（首页） ---------- */
+.join{position:relative;background:var(--ink);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:44px 0 52px}
+.join-grid{display:grid;grid-template-columns:1fr;gap:0}
+.join-side{background:var(--ink3);border:1px solid var(--line);padding:26px 20px}
+.join-side .eyebrow{display:block;margin-bottom:12px}
+.join-side h3{font-family:var(--serif);font-size:23px;font-weight:700;line-height:1.5;letter-spacing:.02em}
+.join-side ul{list-style:none;margin-top:16px;display:grid;gap:10px}
+.join-side li{position:relative;padding-left:15px;font-size:13px;color:var(--silver-dim);line-height:1.8}
+.join-side li::before{content:"";position:absolute;left:0;top:8px;width:6px;height:6px;border:1px solid var(--gold);transform:rotate(45deg)}
+.join-cta{margin-top:22px;width:100%}
+.join-login{margin-top:14px;text-align:center}
+.join-fine{margin-top:14px;font-size:11px;line-height:1.7;color:rgba(169,180,184,.62)}
+
+.join-main{padding:34px 0 0}
+.join-head{margin-bottom:8px}
+.join-title{font-family:var(--serif);font-weight:900;font-size:clamp(34px,8vw,58px);line-height:1.06;letter-spacing:.02em;margin-top:12px}
+.join-title em{font-style:normal;color:var(--red)}
+.join-hook{margin-top:16px;font-size:clamp(14px,2.6vw,16px);line-height:1.9;color:var(--silver);max-width:28em;padding-left:14px;border-left:2px solid var(--gold)}
+
+.join-h3{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:32px 0 14px;font-family:var(--serif);font-size:clamp(18px,3.4vw,23px);font-weight:700;letter-spacing:.02em}
+.join-h3 i{font-style:normal;font-family:var(--sans);font-size:10px;letter-spacing:.2em;color:var(--gold);font-weight:400}
+
+/* 身份 */
+.join-who{display:grid;gap:1px;background:var(--line);border:1px solid var(--line)}
+.who{background:var(--ink2);padding:16px 15px 18px}
+.who b{display:block;font-size:14px;font-weight:500;letter-spacing:.03em;color:var(--silver)}
+.who span{display:block;margin-top:6px;font-size:12px;line-height:1.75;color:var(--silver-dim)}
+
+/* 痛点 */
+.pain-grid{display:grid;gap:1px;background:var(--line);border:1px solid var(--line)}
+.pain{background:var(--ink2);padding:16px 15px 18px;display:grid;grid-template-columns:26px 1fr;gap:10px;align-items:start}
+.pain>i{font-style:normal;font-family:var(--serif);font-size:12px;color:rgba(196,161,90,.8);letter-spacing:.06em;padding-top:2px}
+.pain b{display:block;font-size:15px;font-weight:500}
+.pain span{display:block;margin-top:5px;font-size:12px;line-height:1.75;color:var(--silver-dim)}
+
+/* 图组 */
+.gal{display:grid;gap:7px;border:1px solid var(--line);background:rgba(27,46,58,.55);padding:7px}
+.gal figure{position:relative;overflow:hidden;background:var(--ink2);margin:0;aspect-ratio:3/4}
+.gal-4 figure img{object-position:center 45%}
+.gal-4 figure:first-child img{object-position:center 38%}
+.gal img{transition:transform .7s ease}
+.gal figure:hover img{transform:scale(1.05)}
+.gal figcaption{position:absolute;left:0;right:0;bottom:0;padding:22px 9px 8px;font-size:10.5px;letter-spacing:.08em;color:var(--silver);background:linear-gradient(180deg,rgba(13,24,32,0),rgba(13,24,32,.86));z-index:1}
+.gal-4{grid-template-columns:repeat(3,1fr)}
+.gal-4 figure:first-child{grid-column:1/-1;aspect-ratio:16/9}
+.gal-4 figure{aspect-ratio:4/3}
+.gal-3{grid-template-columns:repeat(3,1fr)}
+.gal-shot figure{aspect-ratio:9/16;background:#08131A}
+.gal-shot img{object-fit:contain;object-position:center top}
+.gal-cap{margin-top:10px;font-size:11.5px;letter-spacing:.1em;color:var(--silver-dim);text-align:center}
+
+/* 签约相框 */
+.gal-sign{grid-template-columns:1fr;gap:14px;background:none;border:0;padding:0;margin-top:16px}
+.sign-frame{padding:6px;background:linear-gradient(150deg,#F1ECE2 0%,#C4A15A 34%,#8C6B2C 56%,#EFE7D6 78%,#C4A15A 100%);box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.sign-frame figure{aspect-ratio:3/4;background:#0D1820;border:1px solid rgba(13,24,32,.35)}
+.sign-frame figcaption{position:static;padding:8px 2px 1px;text-align:center;background:none;color:var(--gold);font-size:11px;letter-spacing:.14em}
+
+/* 权益 */
+.benefit-grid{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);margin-top:22px}
+.benefit{background:var(--ink2);padding:18px 15px 20px}
+.benefit b{display:block;font-family:var(--serif);font-weight:900;font-size:clamp(26px,5.4vw,34px);line-height:1.1;color:var(--gold);letter-spacing:.01em}
+.benefit h4{margin-top:8px;font-size:14px;font-weight:500;letter-spacing:.03em}
+.benefit p{margin-top:6px;font-size:12px;line-height:1.8;color:var(--silver-dim)}
+
+.benefit-grid+.gal,.steps+.gal{margin-top:14px}
+/* 承诺 */
+.promise{display:grid;gap:9px}
+.promise>div{position:relative;padding-left:24px;font-size:13px;line-height:1.8;color:var(--silver)}
+.promise>div::before{content:"✓";position:absolute;left:0;top:0;color:var(--red);font-weight:700}
+
+/* 例子 */
+.case-grid{display:grid;gap:1px;background:var(--line);border:1px solid var(--line)}
+.case{background:var(--ink2);padding:16px 15px 18px}
+.case b{display:block;font-size:13.5px;color:var(--gold);font-weight:500;letter-spacing:.04em}
+.case span{display:block;margin-top:7px;font-size:12.5px;line-height:1.85;color:var(--silver-dim)}
+
+/* 三步 */
+.steps{display:grid;gap:14px}
+.step{display:grid;grid-template-columns:30px 1fr;gap:12px;align-items:start}
+.step>em{font-style:normal;font-family:var(--serif);font-size:12px;letter-spacing:.06em;color:var(--gold);border-top:1px solid var(--line-strong);padding-top:4px}
+.step b{display:block;font-size:14px;font-weight:500}
+.step span{display:block;margin-top:5px;font-size:12.5px;line-height:1.8;color:var(--silver-dim)}
+
+.join-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+
+@media(min-width:720px){
+
+  .pain-grid{grid-template-columns:repeat(2,1fr)}
+  .benefit-grid{grid-template-columns:repeat(3,1fr)}
+  .join-who{grid-template-columns:repeat(3,1fr)}
+  .case-grid{grid-template-columns:repeat(2,1fr)}
+  .gal-sign{grid-template-columns:repeat(3,1fr)}
+}
+@media(min-width:960px){
+  .join{padding:64px 0 72px}
+  .join-grid{grid-template-columns:330px 1fr;gap:52px;align-items:start}
+  .join-side{position:sticky;top:84px}
+  .join-main{padding-top:2px}
+}
+/* 手机端：股东端截图横向滑动，避免三张挤成小方块 */
+@media(max-width:767px){
+  .gal-shot{display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;padding-bottom:8px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+  .gal-shot figure{flex:0 0 76%;aspect-ratio:9/16;scroll-snap-align:center}
+  .gal-cap{font-size:11px}
+}
+/* ---------- 共享股东 · 首页（文案原文版 · 纯文字流） ---------- */
+.join{position:relative;background:var(--ink);border-top:1px solid var(--line);padding:70px 0 78px}
+.jd-wrap{max-width:780px;margin:0 auto;padding:0 20px}
+.jd-eye{font-size:10.5px;letter-spacing:.34em;color:var(--gold);opacity:.78}
+.jd-h{font-family:var(--serif);font-weight:900;font-size:clamp(30px,6.2vw,44px);line-height:1.18;
+  color:var(--silver);margin-top:12px;letter-spacing:.01em}
+.jd-h span{display:block}
+.jd-h span:last-child{color:var(--gold)}
+.jd-hook{margin-top:24px;font-size:14.5px;line-height:1.95;color:var(--silver);padding-left:14px;
+  border-left:1px solid rgba(198,160,88,.55)}
+.jd-blk{margin-top:42px}
+.jd-h3{font-family:var(--serif);font-weight:800;font-size:clamp(19px,3.4vw,23px);line-height:1.4;
+  color:var(--gold);letter-spacing:.01em}
+.jd-p{margin-top:14px;font-size:16px;line-height:2.05;color:#E7EBEF;text-align:justify}
+.jd-p+.jd-p{margin-top:12px}
+.jd-item{margin-top:16px;font-size:15.5px;line-height:2;color:#E7EBEF}
+.jd-item b{color:var(--gold);font-weight:700}
+.jd-item .colon{color:rgba(228,234,238,.55)}
+.jd-ok{margin-top:12px;font-size:15.5px;line-height:1.95;color:#E7EBEF}
+.jd-cases{margin-top:16px}
+.jd-case{margin-top:17px;font-size:15.5px;line-height:2;color:#E7EBEF}
+.jd-case b{color:var(--gold);font-weight:700}
+.jd-steps{margin-top:14px}
+.jd-step{position:relative;padding-left:18px;margin-top:13px;font-size:15.5px;line-height:1.95;color:#E7EBEF}
+.jd-step::before{content:"";position:absolute;left:2px;top:.82em;width:5px;height:5px;border-radius:50%;
+  background:rgba(198,160,88,.85)}
+.jd-gal{margin-top:26px}
+.jd-g4{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.jd-g4 figure{margin:0;position:relative;overflow:hidden;background:#0b1620;aspect-ratio:4/3}
+.jd-g4 figure:first-child{grid-column:1/-1;aspect-ratio:16/9}
+.jd-g4 figure img{width:100%;height:100%;object-fit:cover;display:block}
+.jd-g4 figure:first-child img{object-position:center 40%}
+.jd-cap{margin-top:9px;font-size:11.5px;letter-spacing:.08em;color:var(--silver-dim);text-align:center}
+.jd-shot{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.jd-shot figure{margin:0;position:relative;overflow:hidden;background:#08131A;aspect-ratio:9/16}
+.jd-shot figure img{width:100%;height:100%;object-fit:contain;object-position:center top;display:block}
+.jd-sign{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
+.jd-frame{padding:5px;background:linear-gradient(150deg,#F1ECE2 0%,#C4A15A 32%,#8C6B2C 55%,#EFE7D6 78%,#C4A15A 100%);
+  box-shadow:0 12px 28px rgba(0,0,0,.5)}
+.jd-frame figure{margin:0;aspect-ratio:3/4;overflow:hidden;background:#0D1820}
+.jd-frame img{width:100%;height:100%;object-fit:cover;display:block}
+.jd-end{margin-top:46px;text-align:center}
+.jd-end h4{font-family:var(--serif);font-size:clamp(18px,3.2vw,21px);font-weight:800;color:var(--gold);letter-spacing:.02em}
+.jd-end p{margin-top:12px;font-size:14.5px;line-height:1.95;color:rgba(228,234,238,.86)}
+.jd-btns{margin-top:22px;display:flex;gap:11px;justify-content:center;flex-wrap:wrap}
+.jd-btns .btn{width:auto}
+@media(max-width:767px){
+  .join{padding:48px 0 56px}
+  .jd-p,.jd-item,.jd-case,.jd-step,.jd-ok{font-size:15.5px;line-height:1.95;text-align:left}
+  .jd-shot{display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;padding-bottom:8px;
+    scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+  .jd-shot figure{flex:0 0 78%;scroll-snap-align:center}
+  .jd-sign{grid-template-columns:1fr;gap:14px}
+}
+
 /* ---------- 股东招募 ---------- */
 .holder{position:relative;background:var(--ink);border-top:1px solid var(--line)}
 .holder-in{display:grid;grid-template-columns:1fr;gap:0}
@@ -410,6 +570,101 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
   </svg>
 </div>
 
+<!-- ===== 共享股东 · 零投资加入（首页首屏下） ===== -->
+<section class="join" id="holder">
+  <div class="jd-wrap">
+    <div class="jd-eye">SHARED SHAREHOLDER</div>
+    <h2 class="jd-h"><span data-c="sh.t">共享股东</span><span data-c="sh.t2">零投资加入</span></h2>
+    <p class="jd-hook" data-c="sh.hook">不投钱，也能多一份收入。规则摆在明面上，看完再决定。</p>
+
+    <div class="jd-blk">
+      <h3 class="jd-h3" data-c="sh.s1t">一、您就是故事的主角</h3>
+      <p class="jd-p" data-c="sh.s1p">如果您是本地想把日子过宽裕的普通人，是在家带娃宝妈、小店老板、厂里上班，还在工地打工的打工人，手里有些人脉却没处变现，想增收又怕担风险、怕学技术、怕耽误正事，还想省点护肤钱，安安稳稳多份收入的。</p>
+    </div>
+
+    <div class="jd-blk">
+      <h3 class="jd-h3" data-c="sh.s2t">二、您心里的难处，我们都懂</h3>
+      <p class="jd-p" data-c="sh.s2p">用体力时间赚钱的死工资一眼望到头，想搞生意没本钱、没精力，想做脸部护理嫌贵，进店又怕被围着硬推销办卡，尴尬又闹心，手里有朋友人脉，找不到靠谱项目变现，试过副业还耗光人情。怕套路、怕隐形收费，零成本的好事不敢信，反复犹豫错过很多机会的家人们。</p>
+    </div>
+
+    <div class="jd-blk">
+      <h3 class="jd-h3" data-c="sh.s3t">三、银绣做您的向导，您只管拿收益</h3>
+      <p class="jd-p" data-c="sh.s3p">我们在德峨镇苹果场有实体门店，现成的团队、技术、设备、物料全部配齐。您零成本注册加入当共享股东，不用管经营、不用做服务，顺手分享就能赚钱，还能永久免费护肤。</p>
+
+      <div class="jd-gal">
+        <div class="jd-g4">
+          <figure><img src="assets/join-door.jpg" alt="银绣智享德峨门店" data-ci="j1a"><figcaption data-c="cap.j1">德峨镇苹果场 · 门店</figcaption></figure>
+          <figure><img src="assets/join-carry.jpg" alt="面部清洁现场" data-ci="j1b"><figcaption data-c="cap.j2">面部清洁 · 现场</figcaption></figure>
+          <figure><img src="assets/join-maoyi.jpg" alt="苗衣租售区" data-ci="j1c"><figcaption data-c="cap.j3">苗衣租售区</figcaption></figure>
+          <figure><img src="assets/join-team.jpg" alt="店里的姐妹" data-ci="j1d"><figcaption data-c="cap.j4">店里的姐妹</figcaption></figure>
+        </div>
+      </div>
+
+      <p class="jd-p" data-c="sh.bent" style="margin-top:26px">三大实打实权益：</p>
+      <p class="jd-item"><b data-c="sh.b1l">躺赚分红</b><span class="colon">：</span><span data-c="sh.b1p">注册即送1点分红点（90天有效），每月享门店20%毛利奖金池加权分红；推荐客户消费可续期、累加分红点，越赚越多。</span></p>
+      <p class="jd-item"><b data-c="sh.b2l">推广提成</b><span class="colon">：</span><span data-c="sh.b2p">推荐客户到店消费，拿30%利润提成，实时到账；业绩越高，分红基数越大，收入上不封顶。</span></p>
+      <p class="jd-item"><b data-c="sh.b3l">永久清肤</b><span class="colon">：</span><span data-c="sh.b3p">每月4次本人免费洗脸+6次亲友体验名额，自己变美还能做人情，不用硬推也能自然转化客户。</span></p>
+      <p class="jd-p" data-c="sh.cost">房租、人工、技术、售后、推广素材全由公司包干，你只需要顺手分享送福利。</p>
+
+      <p class="jd-p" data-c="sh.pt" style="margin-top:26px">银绣兜底承诺，打消您所有顾虑：</p>
+      <div class="jd-ok" data-c="sh.p1">✅ 不收一分钱费用，无任何隐藏消费</div>
+      <div class="jd-ok" data-c="sh.p2">✅ 不强制推广拉人，做不做全凭您自愿</div>
+      <div class="jd-ok" data-c="sh.p3">✅ 免费洗脸全程无硬推，遇推销可投诉免单</div>
+      <div class="jd-ok" data-c="sh.p4">✅ 4+6次洗脸资格永久有效，月月自动到账</div>
+      <p class="jd-p" data-c="sh.sys">公司门店线上系统加持，收益全透明。</p>
+
+      <div class="jd-gal">
+        <div class="jd-shot">
+          <figure><img src="assets/join-app1.jpg" alt="股东端收益明细" data-ci="j2a"><figcaption class="jd-cap">股东端 · 收益明细</figcaption></figure>
+          <figure><img src="assets/join-app2.jpg" alt="股东端分红点" data-ci="j2b"><figcaption class="jd-cap">股东端 · 分红点</figcaption></figure>
+          <figure><img src="assets/join-app3.jpg" alt="股东端提现记录" data-ci="j2c"><figcaption class="jd-cap">股东端 · 提现记录</figcaption></figure>
+        </div>
+        <div class="jd-cap" style="margin-top:10px">客户、订单、分红、提现，手机里随时可查</div>
+      </div>
+
+      <p class="jd-p" data-c="sh.ct" style="margin-top:26px">【本地老乡真实例子】</p>
+      <div class="jd-cases">
+        <p class="jd-case"><b data-c="sh.c1n">在家做工王姐</b><span class="colon">：</span><span data-c="sh.c1p">冲永久免费洗脸注册成为公司门店共享股东，平时忙没怎么推广，每月免费做脸，顺手把体验券送给寨子里的姐妹，每月多赚一两百补贴家用，没耽误一天做工。</span></p>
+        <p class="jd-case"><b data-c="sh.c2n">宝妈杨姐</b><span class="colon">：</span><span data-c="sh.c2p">带娃空余时间顺手分享把体验名额送给身边的姐妹，每月拿几百块提成，自己面部清洁还不花钱，赚的钱刚好给娃买奶粉。</span></p>
+      </div>
+    </div>
+
+    <div class="jd-blk">
+      <h3 class="jd-h3" data-c="sh.s4t">四、3分钟开启，全程零成本</h3>
+      <div class="jd-steps">
+        <div class="jd-step" data-c="sh.s4a">点击注册，填手机号，分红点+永久洗脸福利立即到账</div>
+        <div class="jd-step" data-c="sh.s4b">想多赚就转发素材、送体验名额给身边人的姐妹</div>
+        <div class="jd-step" data-c="sh.s4c">提成实时结算，分红按月发放，随时可查明细、提现</div>
+      </div>
+    </div>
+
+    <div class="jd-blk">
+      <h3 class="jd-h3" data-c="sh.s5t">五、加入后的改变 &amp; 犹豫的代价</h3>
+      <p class="jd-p" data-c="sh.s5p1">每月多一份稳当收入，上班更有底气；永久免费护肤，省钱又体面；人脉变现不耗人情，零风险蹭本地美业红利。</p>
+      <p class="jd-p" data-c="sh.s5lead">一直犹豫，只会原地循环：</p>
+      <p class="jd-p" data-c="sh.s5p2">用体力和时间赚钱的死工资看不到头，护肤钱一直省，人脉资源白白浪费，永久免费福利错过就没。</p>
+    </div>
+
+    <div class="jd-gal">
+      <div class="jd-sign">
+        <div class="jd-frame"><figure><img src="assets/join-sign1.jpg" alt="到店签书面协议" data-ci="s1"></figure></div>
+        <div class="jd-frame"><figure><img src="assets/join-sign2.jpg" alt="到店签书面协议" data-ci="s2"></figure></div>
+        <div class="jd-frame"><figure><img src="assets/join-sign3.jpg" alt="到店签书面协议" data-ci="s3"></figure></div>
+      </div>
+      <div class="jd-cap" style="margin-top:10px">到店签书面协议，权益写清楚再开始</div>
+    </div>
+
+    <div class="jd-end">
+      <h4 data-c="sh.q">【立即预约联系 · 锁定永久洗脸福利】</h4>
+      <p data-c="sh.qb">您是自己日子的主角，我们只做你增收路上的靠谱向导。零投入、零风险、零操心，赚钱变美一起搞定。</p>
+      <div class="jd-btns">
+        <button class="btn btn-red" type="button" data-apply>报名了解</button>
+        <button class="btn btn-ghost" type="button" data-login>已开通账号？登录系统</button>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ===== 公司介绍 ===== -->
 <section class="section" id="about">
   <div class="wrap">
@@ -574,43 +829,6 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
       </div>
     </div>
     <div class="deals-box"><div class="deals-track" id="dealsTrack"></div></div>
-  </div>
-</section>
-
-<!-- ===== 股东招募 ===== -->
-<section class="holder" id="holder">
-  <div class="wrap">
-    <div class="holder-in">
-    <aside class="holder-side">
-      <span class="eyebrow">HOW TO JOIN</span>
-      <h3 data-c="holder.join">先了解，<br>再决定。</h3>
-      <p data-c="holder.side1">公司将价值 20 万的店铺，免费共享给所有想要创业的人，成为店铺的老板之一，推广分享固定拿 30% 佣金，还能拿分红点参与奖金池分红。</p>
-      <p style="margin-top:16px" data-c="holder.side2">公司不用你投钱开房租，不用你囤货，不用你亲自来服务，让你轻轻松松也可以开启 0 投资的创业之路。</p>
-      <button class="btn btn-red holder-cta" data-apply>报名了解</button>
-      <p class="holder-login"><button class="link-login" type="button" data-login>已开通账号？点此登录系统</button></p>
-      <p style="margin-top:14px;font-size:11px;color:rgba(169,180,184,.7)">具体权益与结算以到店签署的书面协议为准。</p>
-    </aside>    <div class="holder-main">
-      <span class="eyebrow">SHARED SHAREHOLDER</span>
-      <h2 class="holder-title" data-c="holder.title">共享股东<br><em>零投资</em>加入</h2>
-      <p class="holder-desc" data-c="holder.d1">我发现很多在家的人想赚到钱，其实比想象中难太多了。孩子读书需要接送，老人需要照顾，丢下孩子在家跟老人，又怕小孩以后不听话；去进厂或者去工地干苦工嘛，又苦又累又不得钱。</p>
-      <p class="holder-desc" data-c="holder.d2">想找一个把项目做，其他平台总部大多都在大城市，太远也去不了；而且大部分平台都是需要入门费，需要自己掏钱来囤货，风险太大，卖不出去自己又用不完，最后全部砸自己手里。</p>
-      <p class="holder-desc" data-c="holder.d3">我也发现，现在的兄弟姐妹不是没有能力、不是说不够努力，你只是缺少一个不用垫资、不用囤货、时间完全自由、有人手把手来带，0 投资，靠谱而且赚钱的机会。</p>
-    </div>
-  </div>
-          <div class="holder-points">
-      <div class="point">
-        <div class="point-ico" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 18 V10 M10 18 V6 M16 18 V13 M22 18 V4"/><path d="M2 20 H22"/></svg>
-        </div>
-        <div><h4>共享股东权益一：推广提成30%</h4><p>你带来的客户，<strong>自动绑定你名下</strong>，每笔订单<strong>一单一结</strong>，名下客户以后再来复购，照样算给你提成。</p></div>
-      </div>
-      <div class="point">
-        <div class="point-ico" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="10" r="2.4"/><path d="M3 20 C3 15.6 6 13.6 9 13.6 C12 13.6 15 15.6 15 20"/><path d="M15.5 13.2 C18.5 13.2 21 15 21 19"/></svg>
-        </div>
-        <div><h4>共享股东权益二：20%奖金池加权分红</h4><p>门店当月毛利拿出 <strong>20%</strong> 做奖金池，按每个共享股东手里的<strong>贡献分红点</strong>占全店总点的比例来分红。</p></div>
-      </div>
-    </div>
   </div>
 </section>
 
@@ -1652,6 +1870,13 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
         } else if(k==="holder.title"){
           var p=String(v).split("|");
           el.innerHTML=esc(p[0]||"")+(p[1]?"<br><em>"+esc(p[1])+"</em>":"");
+        } else if(k.indexOf("pair.")===0||k.indexOf("tri.")===0){
+          var q=String(v).split("|");
+          if(k.indexOf("tri.")===0){
+            el.innerHTML="<b>"+esc(q[0]||"")+"</b><h4>"+esc(q[1]||"")+"</h4><p>"+esc(q[2]||"")+"</p>";
+          }else{
+            el.innerHTML="<b>"+esc(q[0]||"")+"</b><span>"+esc(q[1]||"")+"</span>";
+          }
         } else {
           el.textContent=v;
         }
