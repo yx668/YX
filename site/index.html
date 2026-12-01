@@ -791,7 +791,7 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
 .deals-track{animation:dealUp 42s linear infinite !important}
 .deals-box:hover .deals-track{animation-play-state:paused !important}
 
-p[data-c]:empty{display:none}
+[data-c]:empty{display:none}
 .about-quote p:empty{display:none}
 </style>
 </head>
@@ -2132,15 +2132,20 @@ p[data-c]:empty{display:none}
     Object.keys(data).forEach(function(k){
       var v=data[k];
       if(v===null||v===undefined)return;
-      if(v===""&&k.indexOf("img.")===0)return; // 图片留空则不改，文字留空按“清空”处理
-      if(k==="price.rows"){ buildPrice(v); return; }
+      if(k==="price.rows"){ if(v!=="[[SITE_EMPTY]]")buildPrice(v); return; }
       if(k.indexOf("img.")===0){
+        if(v===""||v==="[[SITE_EMPTY]]")return; // 图片留空不改
         var imgs=document.querySelectorAll('[data-ci="'+k.slice(4)+'"]');
         for(var i=0;i<imgs.length;i++){ imgs[i].removeAttribute("loading"); imgs[i].src=v; }
         return;
       }
       var nodes=document.querySelectorAll('[data-c="'+k+'"]');
       if(!nodes.length)return;
+      if(v==="[[SITE_EMPTY]]"){ // 后台把它留空＝用户明确要删，这里清掉
+        for(var q=0;q<nodes.length;q++)nodes[q].textContent="";
+        return;
+      }
+      if(v==="")return; // 旧数据里的空值：保留页面默认文案，不误删
       for(var j=0;j<nodes.length;j++){
         var el=nodes[j];
         if(k==="hero.title"||k==="holder.join"){
