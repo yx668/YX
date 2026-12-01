@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>银绣智享 · 隆林苗族文化美业</title>
-<meta name="description" content="隆林银绣智享生物科技：苗衣出租出售、面部清洁、面部修复、胯部塑形，分享领取一次免费洗脸，共享股东在线注册。">
+<meta name="description" content="隆林银绣智享生物科技：苗衣出租出售、面部清洁、面部修复、胯部塑形，分享领取一次免费洗脸，共享股东预约注册。">
 <link rel="preconnect" href="https://miaoda.feishu.cn">
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@400;600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230B1A26'/%3E%3Cpath d='M32 7 C39 15 45 18 54 19 C46 24 40 27 32 34 C24 27 18 24 10 19 C19 18 25 15 32 7 Z' fill='none' stroke='%23C9A24B' stroke-width='2'/%3E%3Ccircle cx='31' cy='36' r='16' fill='none' stroke='%23C9A24B' stroke-width='2.2'/%3E%3Crect x='43' y='19' width='10' height='14' rx='2' fill='%23B02A2E'/%3E%3C/svg%3E">
@@ -775,6 +775,14 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
 
 
 #store .h2::after{margin-left:0;margin-right:auto}
+
+
+/* ===== v7：我们做的事 / 明码价目 上移并左对齐 ===== */
+#services,#price{padding-top:40px}
+@media(min-width:768px){#services,#price{padding-top:64px}}
+#services .section-head,#price .section-head{align-items:flex-start;text-align:left;margin-bottom:38px}
+#services .section-head .lead,#price .section-head .lead{text-align:left;max-width:34em}
+#services .h2::after,#price .h2::after{margin-left:0;margin-right:auto}
 </style>
 </head>
 <body>
@@ -810,7 +818,7 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
       <p class="hero-slogan" data-c="hero.slogan">想变美找银绣，想创业还是找银绣<span>苗族同胞的创业基地</span><span class="hero-claim"><b>隆林第一家</b>，也是<b>唯一一家</b> 0 投资的创业平台</span></p>
       <div class="hero-actions">
         <button class="btn btn-red" data-share>分享领取一次免费洗脸</button>
-        <button class="btn btn-ghost" data-goto="#holder">在线注册共享股东</button>
+        <button class="btn btn-ghost" data-goto="#holder">预约注册共享股东</button>
       </div>
     </div>
     <div class="hero-visual">
@@ -1099,7 +1107,7 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
       <h4 data-c="sh.q">【立即预约联系 · 锁定永久洗脸福利】</h4>
       <p data-c="sh.qb">您是自己日子的主角，我们只做你增收路上的靠谱向导。零投入、零风险、零操心，赚钱变美一起搞定。</p>
       <div class="jd-btns">
-        <button class="btn btn-red" type="button" data-apply>报名了解</button>
+        <button class="btn btn-red" type="button" data-apply>预约注册共享股东</button>
         <button class="btn btn-ghost" type="button" data-login>已开通账号？登录系统</button>
       </div>
     </div>
