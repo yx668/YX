@@ -785,11 +785,11 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
 #services .h2::after,#price .h2::after{margin-left:0;margin-right:auto}
 
 /* ===== v8：门店动态只留 3 条 ===== */
-.deals-box{height:auto !important;min-height:0 !important;overflow:hidden}
-.deals-box::before,.deals-box::after{display:none !important}
-.deals-track{animation:none !important}
-#dealsTrack .deal-grp:nth-child(2){display:none}
-#dealsTrack .deal-grp .deal:nth-child(n+4){display:none}
+.deals-box{height:208px !important;min-height:0 !important;overflow:hidden}
+@media(min-width:768px){.deals-box{height:212px !important}}
+.deals-box::before,.deals-box::after{height:18px !important}
+.deals-track{animation:dealUp 42s linear infinite !important}
+.deals-box:hover .deals-track{animation-play-state:paused !important}
 </style>
 </head>
 <body>
@@ -1536,14 +1536,14 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
       ['韦','韦**','156****2278','购买了 面部清洁','49 分钟前'],
       ['黄','黄**','180****5563','预约了 胯部塑形','55 分钟前']
     ];
-    var html = rows.slice(0, 3).map(function(r){
+    var html = rows.map(function(r){
       return '<div class="deal"><span class="deal-ava">' + r[0] + '</span>'
         + '<div class="deal-id"><b>' + r[1] + '</b><em>' + r[2] + '</em></div>'
         + '<span class="deal-act">' + r[3] + '</span>'
         + '<span class="deal-t">' + r[4] + '</span></div>';
     }).join('');
-    track.innerHTML = '<div class="deal-grp">' + html + '</div>';
-    track.style.animationDuration = '0s';
+    track.innerHTML = '<div class="deal-grp">' + html + '</div><div class="deal-grp">' + html + '</div>';
+    track.style.animationDuration = (rows.length * 3).toFixed(0) + 's';
   }
 
   // ===== 访客动态（真实记录：地区 + 身份 + 时间） =====
@@ -2142,7 +2142,7 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
         if(k==="hero.title"||k==="holder.join"){
           el.innerHTML=esc(v).split("\n").join("<br>");
         } else if(k==="hero.sub"){
-          el.innerHTML=esc(v).split("\n").map(function(s){return s.trim();}).filter(Boolean).join("<br><br>");
+          el.innerHTML=esc(v).split("\n").map(function(s){return s.trim();}).filter(Boolean).join("<br>");
         } else if(k==="hero.slogan"){
           var sl=String(v).split("\n");
           var l3=esc(sl[2]||"");
