@@ -35,7 +35,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .nav-in{display:flex;align-items:center;justify-content:space-between;height:64px;gap:16px}
 .brand{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-weight:700;font-size:19px;letter-spacing:.08em}
 .brand-logo{width:42px;height:42px;object-fit:contain;flex:none;display:block}
-.nav-links{display:none;gap:28px;font-size:13px;color:var(--silver-dim)}
+.nav-links{display:none;gap:36px;font-size:13px;color:var(--silver-dim)}
 .nav-links a{transition:color .2s}
 .nav-links a:hover{color:var(--silver)}
 .nav-cta{display:inline-flex;align-items:center;height:38px;padding:0 16px;border:1px solid var(--red);color:var(--silver);font-size:13px;letter-spacing:.06em;background:var(--red);transition:background .2s}
@@ -94,13 +94,15 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .about-more{margin-top:0}
 .about-more-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
 .about-more-head b{font-family:var(--serif);font-size:16px;color:var(--paper);letter-spacing:.08em;font-weight:600}
-.about-scroll{position:relative;height:200px;overflow:hidden}
+.about-scroll{position:relative;height:200px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-y;cursor:grab}
 .about-scroll::before,.about-scroll::after{content:"";position:absolute;left:0;right:0;height:20px;z-index:2;pointer-events:none}
 .about-scroll::before{top:0;background:linear-gradient(180deg,var(--ink) 0%,rgba(13,24,32,0) 100%)}
 .about-scroll::after{bottom:0;background:linear-gradient(0deg,var(--ink) 0%,rgba(13,24,32,0) 100%)}
 .about-scroll-inner{animation:aboutUp 26s linear infinite;will-change:transform}
-.about-scroll:hover .about-scroll-inner{animation-play-state:paused}
+.about-scroll:hover .about-scroll-inner{animation-play-state:paused !important}
 @keyframes aboutUp{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+.about-scroll::-webkit-scrollbar{display:none}
+
 .about-scroll h4{font-family:var(--serif);font-size:12px;color:var(--gold);letter-spacing:.14em;margin:0 0 9px;font-weight:600}
 .about-copy h4:not(:first-child){margin-top:20px}
 .about-scroll p{font-size:13.5px;line-height:1.95;color:var(--silver-dim);margin:0 0 4px}
@@ -415,6 +417,14 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .foot-views{display:inline-flex;align-items:center;gap:7px;font-size:11px;color:rgba(169,180,184,.66);letter-spacing:.06em;white-space:nowrap}
 .foot-views .fv-num{font-family:var(--serif);font-size:13px;font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .foot-views .fv-sep{opacity:.4;padding:0 2px}
+.foot-meta{display:inline-flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap}
+@media(max-width:600px){
+  .footer{text-align:center}
+  .foot-top{flex-direction:column;align-items:center;gap:14px}
+  .foot-links{justify-content:center}
+  .foot-bottom{flex-direction:column;align-items:center;gap:10px}
+  .foot-meta{flex-direction:column;align-items:center;gap:8px}
+}
 
 /* ---------- 浮层 / toast ---------- */
 .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);z-index:90;background:var(--ink3);border:1px solid var(--line-strong);border-left:3px solid var(--gold);padding:14px 20px;font-size:13px;color:var(--silver);max-width:88vw;opacity:0;pointer-events:none;transition:.28s;box-shadow:0 12px 40px rgba(0,0,0,.45)}
@@ -745,12 +755,12 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
 }
 
 /* 公司简介：恢复向上缓慢滚动（手机端同样滚动） */
-.about-scroll{height:300px;overflow:hidden}
+.about-scroll{height:300px}
 .about-scroll::before,.about-scroll::after{display:block}
-.about-scroll-inner{animation:aboutUp 34s linear infinite !important;transform:none}
+.about-scroll-inner{animation:aboutUp 34s linear infinite;transform:none}
 .about-scroll .about-copy:nth-child(2){display:block}
 @media(max-width:767px){
-  .about-scroll{height:260px;overflow:hidden}
+  .about-scroll{height:260px}
 }
 
 /* ===== v6：签约图改股东端截图 / 板块上移 / 左对齐 ===== */
@@ -842,7 +852,7 @@ html.promo-open{overflow:hidden}
       银绣智享
     </a>
     <nav class="nav-links" aria-label="主导航">
-      <a href="#about">关于</a>
+      <a href="#about">关于我们</a>
       <a href="#services">服务</a>
       <a href="#holder">共享股东</a>
       <a href="#store">门店</a>
@@ -1163,6 +1173,7 @@ html.promo-open{overflow:hidden}
         <p class="foot-motto" data-c="foot.motto">客户第一，诚信至上，贴心服务，用心赋能，合作共赢</p>
       </div>
       <div class="foot-links">
+        <a href="#about">关于我们</a>
         <a href="#services">服务</a>
           <a href="#holder">共享股东</a>
         <a href="#store">门店</a>
@@ -1170,12 +1181,14 @@ html.promo-open{overflow:hidden}
     </div>
     <div class="foot-bottom">
       <span data-c="foot.copy">© 2026 隆林银绣智享生物科技</span>
-      <span class="foot-views" id="footViews" data-live="0" aria-live="polite">
-        <span><span class="fv-num" id="viewToday">—</span> 今日浏览</span>
-        <span class="fv-sep">·</span>
-        <span><span class="fv-num" id="viewTotal">—</span> 累计浏览</span>
-      </span>
-      <span data-c="foot.icp">桂ICP备：待补充 · 网站备案信息以正式上线为准</span>
+      <div class="foot-meta">
+        <span class="foot-views" id="footViews" data-live="0" aria-live="polite">
+          <span><span class="fv-num" id="viewToday">—</span> 今日浏览</span>
+          <span class="fv-sep">·</span>
+          <span><span class="fv-num" id="viewTotal">—</span> 累计浏览</span>
+        </span>
+        <span data-c="foot.icp">桂ICP备：待补充 · 网站备案信息以正式上线为准</span>
+      </div>
     </div>
   </div>
 </footer>
@@ -2136,14 +2149,10 @@ html.promo-open{overflow:hidden}
     });
     tb.innerHTML=buf;
   }
-  var PROMO_KEY="yx_promo_state", PROMO_MAX=3, PROMO_GAP=60000, promoOn=false, promoTimer=null;
+  var PROMO_MAX=3, PROMO_GAP=60000, promoOn=false, promoTimer=null; var promoMem={n:0};
   function promoDay(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
-  function promoState(){
-    var s=null;try{s=JSON.parse(localStorage.getItem(PROMO_KEY)||"null");}catch(e){}
-    if(!s||s.d!==promoDay()||typeof s.n!=="number")return {d:promoDay(),n:0};
-    return s;
-  }
-  function promoSet(s){try{localStorage.setItem(PROMO_KEY,JSON.stringify(s));}catch(e){}}
+  function promoState(){return promoMem;}
+  function promoSet(s){promoMem=s;}
   function promoShow(){
     var box=document.getElementById("promoMask");
     if(!box||!promoOn)return;
@@ -2228,6 +2237,22 @@ html.promo-open{overflow:hidden}
       })
       .catch(function(){});
   }catch(e){}
+})();
+</script>
+<script>
+(function(){
+  var box=document.querySelector('.about-scroll');
+  if(!box)return;
+  var inner=box.querySelector('.about-scroll-inner');
+  if(!inner)return;
+  var resumeTimer=null;
+  function pause(){inner.style.animationPlayState='paused';}
+  function resume(){if(resumeTimer)clearTimeout(resumeTimer);resumeTimer=setTimeout(function(){inner.style.animationPlayState='running';},250);}
+  box.addEventListener('pointerdown',pause);
+  window.addEventListener('pointerup',resume);
+  box.addEventListener('pointercancel',resume);
+  box.addEventListener('mouseenter',pause);
+  box.addEventListener('mouseleave',resume);
 })();
 </script>
 </body>
