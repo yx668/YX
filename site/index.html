@@ -2136,25 +2136,41 @@ html.promo-open{overflow:hidden}
     });
     tb.innerHTML=buf;
   }
-  var PROMO_KEY="yx_promo_last";
+  var PROMO_KEY="yx_promo_state", PROMO_MAX=3, PROMO_GAP=60000, promoOn=false, promoTimer=null;
   function promoDay(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
-  function promoApply(data){
-    var box=document.getElementById("promoMask");if(!box)return;
-    var on=String(data["promo.on"]||"")==="1";
-    if(!on){box.hidden=true;document.documentElement.classList.remove("promo-open");return;}
-    var shut=false;try{shut=(localStorage.getItem(PROMO_KEY)===promoDay());}catch(e){}
-    if(shut){box.hidden=true;return;}
+  function promoState(){
+    var s=null;try{s=JSON.parse(localStorage.getItem(PROMO_KEY)||"null");}catch(e){}
+    if(!s||s.d!==promoDay()||typeof s.n!=="number")return {d:promoDay(),n:0};
+    return s;
+  }
+  function promoSet(s){try{localStorage.setItem(PROMO_KEY,JSON.stringify(s));}catch(e){}}
+  function promoShow(){
+    var box=document.getElementById("promoMask");
+    if(!box||!promoOn)return;
     box.hidden=false;document.documentElement.classList.add("promo-open");
+  }
+  function promoHide(){
+    var box=document.getElementById("promoMask");
+    if(!box)return;
+    box.hidden=true;document.documentElement.classList.remove("promo-open");
+  }
+  function promoApply(data){
+    promoOn=(String(data["promo.on"]||"")==="1");
+    if(!promoOn){if(promoTimer){clearTimeout(promoTimer);promoTimer=null;}promoHide();return;}
+    if(promoState().n>=PROMO_MAX){promoHide();return;}   // 关掉 3 次以后当天不再弹
+    promoShow();
+  }
+  function promoClose(){
+    var st=promoState();st.n=(st.n||0)+1;promoSet(st);
+    promoHide();
+    if(promoTimer){clearTimeout(promoTimer);promoTimer=null;}
+    if(st.n<PROMO_MAX){promoTimer=setTimeout(function(){promoTimer=null;promoShow();},PROMO_GAP);} // 60 秒后再弹
   }
   function promoInit(){
     var box=document.getElementById("promoMask");if(!box)return;
-    function close(){
-      box.hidden=true;document.documentElement.classList.remove("promo-open");
-      try{localStorage.setItem(PROMO_KEY,promoDay());}catch(e){}
-    }
-    var x=box.querySelector(".promo-x");if(x)x.addEventListener("click",close);
-    box.addEventListener("click",function(e){if(e.target===box)close();});
-    document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!box.hidden)close();});
+    var x=box.querySelector(".promo-x");if(x)x.addEventListener("click",promoClose);
+    box.addEventListener("click",function(e){if(e.target===box)promoClose();});
+    document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!box.hidden)promoClose();});
   }
   promoInit();
   function render(data){
