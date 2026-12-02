@@ -357,6 +357,7 @@ tr:hover td{background:#fafbfc}
       <button class="nav-item" data-view="site" data-admin="1" type="button"><span class="ic">🌐</span><span>官网内容</span></button>
       <div class="nav-group" id="ngData">数据管理</div>
       <button class="nav-item" data-view="data" data-admin="1" type="button"><span class="ic">💾</span><span>备份与恢复</span></button>
+      <button class="nav-item" data-view="logs" data-admin="1" type="button"><span class="ic">📝</span><span>操作记录</span></button>
       <!-- 手机端登录/退出入口（桌面端隐藏） -->
       <button class="nav-item nav-user" id="navUserBtn" type="button" style="display:none"><span class="ic">👤</span><span id="navUserLabel">登录</span></button>
     </nav>
@@ -517,6 +518,7 @@ tr:hover td{background:#fafbfc}
                 <option value="wechat">微信</option>
                 <option value="alipay">支付宝</option>
                 <option value="card">银行卡</option>
+                <option value="wallet">钱包余额（先扣赠送）</option>
                 <option value="other">其他</option>
               </select>
             </div>
@@ -733,6 +735,15 @@ tr:hover td{background:#fafbfc}
         </div>
         <div class="section" id="userAdminSection" style="display:none">
           <div class="section-head"><div><h2>账号与权限</h2><div class="desc">管理已注册账号的权限（仅管理员可见）</div></div></div>
+          <div class="section-body" style="border-bottom:1px solid var(--border);padding:16px">
+            <div class="form-grid">
+              <div class="form-item"><label>收银员账号（邮箱）</label><input id="cashierEmail" placeholder="如 cashier1@yinxiu.com" autocomplete="off"></div>
+              <div class="form-item"><label>初始密码（至少 6 位）</label><input id="cashierPass" type="password" autocomplete="new-password"></div>
+              <div class="form-item"><label>确认密码</label><input id="cashierPass2" type="password" autocomplete="new-password"></div>
+              <div class="form-item" style="align-self:end"><button class="btn btn-primary" type="button" onclick="addCashierAccount()">＋ 添加收银员账号</button></div>
+            </div>
+            <div class="hint" style="margin-top:8px;line-height:1.7">添加后该账号即可用邮箱 + 密码登录后台，仅开放收银相关菜单与按钮；角色如需调整，在下方列表操作。</div>
+          </div>
           <div class="section-body no-pad" id="userAdminList"></div>
         </div>
         <div class="section" id="shareLoginSection" style="display:none">
@@ -763,6 +774,12 @@ tr:hover td{background:#fafbfc}
               <tr><td><b>清空预约与统计（保留客户档案）</b><br><span class="hint">清空预约/直购/出租、消费台账、套餐卡、退款记录、提现记录；保留客户档案、股东账号、服务项目与套餐定义</span></td><td style="text-align:right"><button class="btn btn-ghost-danger" type="button" onclick="clearTestData()">清空预约与统计</button></td></tr>
             </table>
           </div>
+        </div>
+      </section>
+      <section class="page" id="page-logs">
+        <div class="section">
+          <div class="section-head"><div><h2>操作记录</h2><div class="desc">后台实时操作流水，时间精确到分钟；项目新增与官网修改不记录</div></div></div>
+          <div class="section-body"><div id="logList"></div></div>
         </div>
       </section>
       <!-- 总消费记录已并入统计报表页（消费明细区块），本板块移除 -->
@@ -981,6 +998,7 @@ tr:hover td{background:#fafbfc}
             <option value="wechat">微信</option>
             <option value="alipay">支付宝</option>
             <option value="card">银行卡</option>
+            <option value="wallet">钱包余额（先扣赠送）</option>
             <option value="free">免费（不收钱）</option>
             <option value="other">其他</option>
           </select>
@@ -3721,7 +3739,21 @@ function fetchMyProfile(){
     .then(function(rows){var p=rows&&rows[0];myRole=(p&&p.role)||"user";return p;});
 }
 function isAdmin(){return !shareSess&&(!cloudMode||myRole==="admin");}
+function isCashier(){return !shareSess&&cloudMode&&myRole==="cashier";}
+function isStaff(){return isAdmin()||isCashier();}
 function canEdit(){return isAdmin();}
+var CASHIER_VIEWS=["dashboard","calendar","list","buy","report","promo","customers"];
+function cashierViewOk(v){return CASHIER_VIEWS.indexOf(v)>=0;}
+var CASHIER_ACTIONS={calShift:1,openCustomerModal:1,saveCustomer:1,openApptModal:1,openApptModalFor:1,openShareBook:1,quickBookFor:1,saveAppt:1,openCheckout:1,saveCheckout:1,openReturnRent:1,saveReturnRent:1,saveDirectBuy:1,resetBuy:1,resetRent:1,adjustOwnBalance:1,grantGiftBalance:1,confirmBalanceEdit:1,viewCustomerDetailForShare:1,openConById:1,openSharePersonalConsumption:1,openShareTeamConsumption:1,closeModal:1,printReceipt:1,gotoToday:1,switchView:1,doLogout:1,openOnDate:1,pickColor:1,clearListFilters:1,renderReports:1,renderPromoAdmin:1,promoRefreshShare:1,sharePull:1,renderSchedule:1,renderShareQuota:1,renderShareQuotaAdmin:1,renderVisit:1,openLogin:1,switchLoginTab:1,toggleLoginMode:1,tapLoginTitle:1,shareLogin:1};
+function applyCashierButtonRules(){
+  if(!isCashier())return;
+  document.querySelectorAll("button[onclick],a[onclick]").forEach(function(el){
+    var oc=el.getAttribute("onclick")||"";
+    var m=oc.match(/^([A-Za-z0-9_]+)\(/);
+    var fn=m?m[1]:"";
+    if(fn&&!CASHIER_ACTIONS[fn]){el.style.display="none";}
+  });
+}
 // 未登录（云模式且无任何会话）：主区全部交互元素禁用，仅保留登录入口
 function uiLocked(){return !!cloudMode&&!sess&&!shareSess;}
 
@@ -3773,7 +3805,7 @@ function cloudPullAll(){
   // 拉取前记录本地已有预约ID集合，用于检测新增
   var localApptIds={};
   DB.appointments.forEach(function(a){if(a&&a.id)localApptIds[a.id]=1;});
-  return Promise.all([cloudSelect("members").catch(__pullFail("members")),cloudSelect("services").catch(__pullFail("services")),cloudSelect("appointments").catch(__pullFail("appointments")),cloudSelect("schedule").catch(__pullFail("schedule")),cloudSelect("customers").catch(__pullFail("customers")),cloudSelect("consumptions").catch(__pullFail("consumptions")),cloudSelect("packages").catch(__pullFail("packages")),cloudSelect("packagebuys").catch(__pullFail("packagebuys")),cloudSelect("refunds").catch(__pullFail("refunds")),cloudSelect("withdrawals").catch(__pullFail("withdrawals"))])
+  return Promise.all([cloudSelect("members").catch(__pullFail("members")),cloudSelect("services").catch(__pullFail("services")),cloudSelect("appointments").catch(__pullFail("appointments")),cloudSelect("schedule").catch(__pullFail("schedule")),cloudSelect("customers").catch(__pullFail("customers")),cloudSelect("consumptions").catch(__pullFail("consumptions")),cloudSelect("packages").catch(__pullFail("packages")),cloudSelect("packagebuys").catch(__pullFail("packagebuys")),cloudSelect("refunds").catch(__pullFail("refunds")),cloudSelect("withdrawals").catch(__pullFail("withdrawals")),cloudSelect("logs").catch(__pullFail("logs"))])
     .then(function(res){
       /* 空响应保护（关键，必须放在任何跟随删除之前）：单次拉取某张表返回 0 行、而本地还有数据时，
          绝不能当成「云端已删」去本地墓碑化——一次接口偶发空响应就会让全部预约/客户被判成"云端已无"，
@@ -3942,6 +3974,8 @@ var sched=res[3]&&res[3][0];
       DB.customers.forEach(function(c){if(c&&c.id)_custLocalSnap[c.id]=c;});
       DB.customers=mergeRows((res[4]||[]).filter(function(r){return !isDeletedLocal("customers",r.id);}).map(stripRow).map(function(c){
         if(c.wx==null)c.wx="";
+        if(c.own_balance!=null)c.ownBalance=balNum(c.own_balance);
+        if(c.gift_balance!=null)c.giftBalance=balNum(c.gift_balance);
         return c;
       }),DB.customers);
       // 本地刚编辑（updatedAt 比云端 updated_at 新）→ 保留本地，避免"改完一秒又退回"
@@ -3960,6 +3994,7 @@ var sched=res[3]&&res[3][0];
         return stripRow(r);
       }),DB.consumptions||[]);
       DB.consumptions.forEach(function(o){if(o&&!o.apptId&&_localConApptId[o.id])o.apptId=_localConApptId[o.id];});
+      DB.logs=mergeRows((res[10]||[]).map(stripRow),DB.logs||[]);DB.logs.sort(function(a,b){return String(b.time||"").localeCompare(String(a.time||""));});if(DB.logs.length>800)DB.logs=DB.logs.slice(0,800);
       // 预约已在本地删除（墓碑）→ 关联台账一并删除，保证统计报表/消费详情不残留
       DB.consumptions=(DB.consumptions||[]).filter(function(o){
         return !(o&&o.apptId&&isDeletedLocal("appointments",o.apptId));
@@ -3978,7 +4013,7 @@ var sched=res[3]&&res[3][0];
       // 套餐定义：删除跟随（云端已硬删且本机确认过存在 → 本地同步删，防被重新上推）
       if(!cloudPullFail.some(function(m){return m.indexOf("packages")===0;})){
         var pkgCloudIds={};(res[6]||[]).forEach(function(r){if(r&&r.id)pkgCloudIds[r.id]=1;});
-        DB.packages.forEach(function(p){if(_allowFollow("packages")&&p&&p.id&&!pkgCloudIds[p.id]&&cloudSelectedPkgIds.indexOf(p.id)>=0)markDeleted("packages",p.id);});
+        (DB.packages||[]).forEach(function(p){if(_allowFollow("packages")&&p&&p.id&&!pkgCloudIds[p.id]&&cloudSelectedPkgIds.indexOf(p.id)>=0)markDeleted("packages",p.id);});
         DB.packages=(DB.packages||[]).filter(function(p){return !(p&&p.id&&isDeletedLocal("packages",p.id));});
         cloudSelectedPkgIds=(res[6]||[]).filter(function(r){return r&&r.id;}).map(function(r){return r.id;});
       }
@@ -4205,6 +4240,7 @@ function pushAll(){
           amount:(w.amount!=null)?+w.amount:0,note:w.note||null,by:w.by||null};
         o.updated_at=now;return o;
       }),"id"));
+      jobs.push(cloudUpsert("logs",(DB.logs||[]).map(function(l){return {id:l.id,minute:l.minute||null,actor:l.actor||null,role:l.role||null,action:l.action||null,target:l.target||null,detail:l.detail||null,time:l.time||null};}),"id").catch(function(){}));
     }else{
       // 普通用户：只可新增预约，仅上推【云端尚不存在】的本地预约（纯 insert，禁止覆盖他人预约）
       var known={};
@@ -4300,10 +4336,10 @@ function defaultData(){
     customers:[],
     appointments:[],
     withdrawals:[],
-    consumptions:[]
+    consumptions:[],logs:[]
   };
 }
-var DB={members:[],services:[],schedule:{start:"09:00",end:"20:00"},customers:[],appointments:[],withdrawals:[],consumptions:[],packages:[],packageBuys:[]};
+var DB={members:[],services:[],schedule:{start:"09:00",end:"20:00"},customers:[],appointments:[],withdrawals:[],consumptions:[],packages:[],packageBuys:[],logs:[]};
 /* 一次性清理：旧版本内置的美发店演示人员/客户（张伟、王晓彤等）不该出现在真实门店。
    只删除"姓名 + 演示手机号"同时命中的记录，避免误删真实客户；删除写墓碑并同步删云端，之后不会复活。 */
 function purgeDemoPeople(){
@@ -4626,10 +4662,16 @@ function loadDB(){
   }
   if(raw && raw.members && raw.services && raw.schedule){
     DB=raw;
+    if(!DB.members)DB.members=[];
+    if(!DB.services)DB.services=[];
     if(!DB.appointments)DB.appointments=[];
     if(!DB.customers)DB.customers=[];
+    if(!DB.consumptions)DB.consumptions=[];
+    if(!DB.withdrawals)DB.withdrawals=[];
     if(!DB.packages)DB.packages=[];
     if(!DB.packageBuys)DB.packageBuys=[];
+    if(!DB.refunds)DB.refunds=[];
+    if(!DB.logs)DB.logs=[];
     // 数据自愈：直购套餐单（含套餐项目且未核销）自动补套餐购买标记，避免被误计入消费与佣金
     (DB.appointments||[]).forEach(function(a){
       if(a.kind==="direct"&&!a.pkgBuyOnly&&a.commEarned==null&&(a.items||[]).some(function(i){return i.kind==="pkg";}))a.pkgBuyOnly=true;
@@ -4644,6 +4686,8 @@ function loadDB(){
       if(c.login_enabled==null)c.login_enabled=false;
       if(c.login_pwd==null)c.login_pwd="";
       if(c.login_pwd_plain==null)c.login_pwd_plain="";
+      if(c.own_balance!=null)c.ownBalance=balNum(c.own_balance);
+      if(c.gift_balance!=null)c.giftBalance=balNum(c.gift_balance);
     });
     DB.services.forEach(function(s){
       if(s.price==null)s.price=0;
@@ -4736,6 +4780,7 @@ function renderAll(){
   renderReports();
   renderBuy();
   renderRent();
+  applyCashierButtonRules();
   $("todayLabel").textContent=fmtDateCn(todayStr());
   updateStorageTag();
   renderAuthUI();
@@ -5078,7 +5123,7 @@ function openSitePage(){window.open("https://yx668.github.io/YX/site/","_blank")
 
 function renderNav(){
   var shareMode=!!shareSess;
-  var locked=!isAdmin();
+  var locked=!isStaff();
   var items=document.querySelectorAll("#nav .nav-item");
   for(var i=0;i<items.length;i++){
     var it=items[i];
@@ -5090,21 +5135,24 @@ function renderNav(){
       it.classList.toggle("hidden",!isShare&&!isUserBtn);
       it.classList.toggle("active",isShare);
     }else{
-      it.classList.toggle("hidden",isShare||(locked&&adminOnly));
+      var hide=isShare;
+      if(!hide&&isCashier()){hide=!cashierViewOk(it.getAttribute("data-view"));}
+      else if(!hide&&locked&&adminOnly){hide=true;}
+      it.classList.toggle("hidden",hide);
       it.classList.toggle("active",it.getAttribute("data-view")===currentView);
     }
   }
-  $("ngBase").classList.toggle("hidden",locked||shareMode);
-  $("ngData").classList.toggle("hidden",locked||shareMode);
-  $("ngSite").classList.toggle("hidden",locked||shareMode);
+  $("ngBase").classList.toggle("hidden",(locked||shareMode)&&!isCashier());
+  $("ngData").classList.toggle("hidden",true);
+  $("ngSite").classList.toggle("hidden",true);
   $("ngStat").classList.toggle("hidden",locked||shareMode);
-  $("ngCash").classList.toggle("hidden",locked||shareMode);
+  $("ngCash").classList.toggle("hidden",true);
   document.querySelectorAll("[data-admin]").forEach(function(el){el.style.display=(locked||shareMode)?"none":"";});
   if(shareMode)currentView="share";
   else if(locked&&["customers","members","config","data","report","promo","buy","site","visit"].indexOf(currentView)>=0)currentView="dashboard";
-  var titles={dashboard:"工作台",calendar:"预约日历",list:"预约列表",buy:"直接购买",customers:"客户档案",members:"成员档案",config:"项目与时段",data:"备份与恢复",report:"统计报表",promo:"推广结算",share:"我的共享板块",site:"官网内容",visit:"访客线索"};
+  var titles={dashboard:"工作台",calendar:"预约日历",list:"预约列表",buy:"直接购买",customers:"客户档案",members:"成员档案",config:"项目与时段",data:"备份与恢复",report:"统计报表",promo:"推广结算",share:"我的共享板块",site:"官网内容",visit:"访客线索",logs:"操作记录"};
   $("pageTitle").textContent=titles[currentView]||"";
-  ["dashboard","calendar","list","buy","customers","members","config","data","report","promo","share","site","visit"].forEach(function(v){
+  ["dashboard","calendar","list","buy","customers","members","config","data","report","promo","share","site","visit","logs"].forEach(function(v){
     $("page-"+v).classList.toggle("active",v===currentView);
   });
   if(currentView==="share")renderShareBoard();
@@ -5113,10 +5161,13 @@ function renderNav(){
   if(currentView==="config")renderSchedule();
   if(currentView==="site"){ if(siteLoaded)renderSiteForm(); else loadSiteContent(); }
   if(currentView==="visit")renderVisit();
+  if(currentView==="logs")renderLogs();
+  applyCashierButtonRules();
 }
 function switchView(v){
   if(shareSess&&v!=="share"){toast("共享股东仅可查看自己的共享板块","err");return;}
-  if(!isAdmin()&&["customers","members","config","data","report","promo","buy","site","visit"].indexOf(v)>=0){toast("普通用户仅可查看与新建预约","err");return;}
+  if(isCashier()&&!cashierViewOk(v)){toast("收银员无此菜单权限","err");return;}
+  if(!isStaff()&&["customers","members","config","data","report","promo","buy","site","visit"].indexOf(v)>=0){toast("普通用户仅可查看与新建预约","err");return;}
   currentView=v;
   try{localStorage.setItem("bkgbook_view",v);}catch(e){}
   renderNav();
@@ -5293,6 +5344,10 @@ function renderShareBoard(){
     '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:var(--text-1);line-height:1.2">'+fmtMoney(cs.withdrawn)+'</div><div class="hint" style="margin-top:4px">已提现</div></div>'+
     '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:#16a34a;line-height:1.2">'+fmtMoney(cs.pending)+'</div><div class="hint" style="margin-top:4px">待提现</div></div>'+
     '<div style="flex:1;min-width:100px;background:linear-gradient(135deg,#fff7ed,#ffedd5);border:1px solid #fed7aa;border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:#d97706;line-height:1.2">'+fmtMoney(pkgPendingCommOf(me.id))+'</div><div class="hint" style="margin-top:4px">可预拿佣金</div></div>'+
+    '</div>'+
+    '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">'+
+    '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:var(--text-1);line-height:1.2">'+fmtMoney(balNum(me.ownBalance))+'</div><div class="hint" style="margin-top:4px">自有余额(可退)</div></div>'+
+    '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:#d97706;line-height:1.2">'+fmtMoney(balNum(me.giftBalance))+'</div><div class="hint" style="margin-top:4px">赠送额度(不可退)</div></div>'+
     '</div>'+
     '<div class="hint" style="margin:10px 0 6px">本月直推成交 '+fInfo.rows.length+' 单'+(fInfo.redeemCount?'（其中套餐核销 '+fInfo.redeemCount+' 次 · 核销价值 '+fmtMoney(fInfo.redeemValue)+'）':'')+' · 实收 '+fmtMoney(fInfo.amount)+(fInfo.redeemCount?'':' · 成本 '+fmtMoney(fInfo.cost)+' · 毛利 '+fmtMoney(fInfo.profit))+' → 佣金 <b>'+fmtMoney(fInfo.fee)+'</b>（线下打款结算）</div>'+
     '<div class="hint" style="margin-top:8px">提现需联系门店管理员线下办理，您本人不可自行提现。</div>';
@@ -5828,6 +5883,8 @@ if(a.due_date!=null){a.dueDate=a.due_date;delete a.due_date;}
   cloudSelectedApptIds=appt.map(function(x){return x.id;});
   (d.customers||[]).forEach(function(c){
     if(c.wx==null)c.wx="";
+    if(c.own_balance!=null)c.ownBalance=balNum(c.own_balance);
+    if(c.gift_balance!=null)c.giftBalance=balNum(c.gift_balance);
   });
   // 股东端删除跟随：以云端返回的可见客户为准，管理员删掉的客户在手机端同步消失（不再保留本地缓存）
   if(d.customers&&d.customers.length){
@@ -6237,10 +6294,10 @@ function renderUserAdmin(){
     rows.forEach(function(p){
       var isSelf=sess&&p.user_id===sess.user.id;
       html+="<tr><td>"+esc(p.name||p.phone||p.user_id)+(isSelf?'<span class="hint" style="margin-left:6px">（本人）</span>':"")+"</td>"+
-        '<td><span class="acct-chip '+(p.role==="admin"?"admin":"user")+'">'+(p.role==="admin"?"管理员":"普通用户")+"</span></td>"+
+        '<td><span class="acct-chip '+(p.role==="admin"?"admin":(p.role==="cashier"?"cashier":"user"))+'">'+(p.role==="admin"?"管理员":(p.role==="cashier"?"收银员":"普通用户"))+"</span></td>"+
         "<td style='text-align:right'>"+
-        (p.role==="admin"?"":('<button class="btn btn-ghost btn-xs" type="button" onclick="setUserRole(\''+esc(p.user_id)+'\',\'admin\')">设为管理员</button>'))+
-        (p.role==="admin"&&!isSelf?(' <button class="btn btn-ghost-danger btn-xs" type="button" onclick="setUserRole(\''+esc(p.user_id)+'\',\'user\')">取消管理员</button>'):"")+
+        (p.role==="admin"?"":('<button class="btn btn-ghost btn-xs" type="button" onclick="setUserRole(\''+esc(p.user_id)+'\',\'admin\')">设为管理员</button>'))+(p.role==="cashier"?"":('<button class="btn btn-ghost btn-xs" type="button" onclick="setUserRole(\''+esc(p.user_id)+'\',\'cashier\')">设为收银员</button>'))+
+        (p.role==="admin"&&!isSelf?(' <button class="btn btn-ghost-danger btn-xs" type="button" onclick="setUserRole(\''+esc(p.user_id)+'\',\'user\')">取消权限</button>'):"")+(p.role==="cashier"&&!isSelf?(' <button class="btn btn-ghost-danger btn-xs" type="button" onclick="setUserRole(\''+esc(p.user_id)+'\',\'user\')">取消收银员</button>'):"")+
         "</td></tr>";
     });
     list.innerHTML=html+"</table>";
@@ -6248,11 +6305,38 @@ function renderUserAdmin(){
 }
 function setUserRole(uid,role){
   cloudUpsert("profiles",[{user_id:uid,role:role}],"user_id").then(function(){
-    toast(role==="admin"?"已设为管理员":"已取消管理员");
+    toast(role==="admin"?"已设为管理员":(role==="cashier"?"已设为收银员":"已取消权限，恢复普通用户"));
+    addLog("角色变更",uid,"新角色："+role);
     renderUserAdmin();
   }).catch(function(e){toast("操作失败："+(e&&e.message?e.message:e),"err");});
 }
 
+function addCashierAccount(){
+  if(!cloudMode||!isAdmin()){toast("仅管理员可添加收银员","err");return;}
+  var email=($("cashierEmail").value||"").trim().toLowerCase();
+  var p1=$("cashierPass").value||"",p2=$("cashierPass2").value||"";
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast("请输入有效邮箱作为收银员登录账号","err");return;}
+  if(p1.length<6){toast("初始密码至少 6 位","err");return;}
+  if(p1!==p2){toast("两次输入的密码不一致","err");return;}
+  var uid="";
+  cloudSignUp(email,p1).then(function(r){
+    if(r.ok&&r.json&&r.json.user&&r.json.user.id){uid=r.json.user.id;return null;}
+    if(errMsg(r).toLowerCase().indexOf("already registered")>=0||r.status===409){
+      return cloudSignIn(email,p1).then(function(r2){
+        if(r2.ok&&r2.json&&r2.json.user&&r2.json.user.id){uid=r2.json.user.id;return null;}
+        throw new Error("该邮箱已注册且密码不匹配，请用正确密码登录后再由管理员改为收银员");
+      });
+    }
+    throw new Error(errMsg(r)||"账号注册失败");
+  }).then(function(){
+    return cloudUpsert("profiles",[{user_id:uid,name:email,role:"cashier"}],"user_id");
+  }).then(function(){
+    $("cashierEmail").value="";$("cashierPass").value="";$("cashierPass2").value="";
+    toast("收银员账号已添加："+email,"ok");
+    addLog("添加收银员",email,"角色 cashier");
+    renderUserAdmin();
+  }).catch(function(e){toast("添加失败："+(e&&e.message?e.message:e),"err");});
+}
 function fillFilterSelects(){
   var opts='<option value="">全部成员</option>';
   DB.members.filter(function(m){return String(m.name||"").indexOf("__DEL__")!==0;}).forEach(function(m){opts+='<option value="'+esc(m.id)+'">'+esc(m.name)+"</option>";});
@@ -6479,15 +6563,15 @@ function renderList(){
     var stm=statusMap[a.status]||["未知","tag-gray"];
     var isRent=!!(a.kind==="rent");
     var note=a.note?('<span title="'+esc(a.note)+'" style="max-width:120px;display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(a.note)+"</span>"):'<span class="hint">-</span>';
-    var coBtn=(canEdit()&&a.status!=="cancelled"&&!isRent)?
+    var coBtn=(isStaff()&&a.status!=="cancelled"&&!isRent)?
       ('<button class="btn btn-primary btn-xs" type="button" onclick="openCheckout(\''+a.id+'\')">'+(a.amount>0?"重新结账":"结账")+"</button>"):"";
-    var retBtn=(canEdit()&&isRent&&a.status==="rented")?
+    var retBtn=(isStaff()&&isRent&&a.status==="rented")?
       ('<button class="btn btn-primary btn-xs" type="button" onclick="openReturnRent(\''+a.id+'\')">归还</button>'):"";
     var acts=canEdit()?
       (coBtn+retBtn+
        '<button class="btn btn-ghost btn-xs" type="button" onclick="openApptModal(\''+a.id+'\')">'+((isRent||a.status==="done")?"查看":"编辑")+"</button>"+
        '<button class="btn btn-ghost-danger btn-xs" type="button" onclick="delAppt(\''+a.id+'\')">删除</button>'):
-      ('<button class="btn btn-ghost btn-xs" type="button" onclick="openApptModal(\''+a.id+'\')">查看</button>');
+      (isStaff()?(coBtn+retBtn+'<button class="btn btn-ghost btn-xs" type="button" onclick="openApptModal(\''+a.id+'\')">查看</button>'):('<button class="btn btn-ghost btn-xs" type="button" onclick="openApptModal(\''+a.id+'\')">查看</button>'));
     html+="<tr><td>"+(a.date===todayStr()?'<span class="tag tag-blue">今天</span> ':"")+a.date+"</td>"+
       "<td>"+(a.time?esc(a.time):'<span class="tag tag-warn" style="font-size:10px">待排期</span>')+'</td><td><b>'+esc(a.client)+'</b>'+(a.kind==="direct"?' <span class="tag tag-warn" style="font-size:10px">直购</span>':(isRent?' <span class="tag tag-warn" style="font-size:10px">出租</span>':""))+(a.kind==="site"?' <span class="tag tag-blue" style="font-size:10px">官网</span>':"")+'<br><span class="hint">'+esc(a.phone||"")+"</span></td>"+
       "<td>"+(sv?esc(sv.name):(a.kind==="site"?'<span class="tag tag-blue" style="font-size:10px">官网报名</span>':'<span class="hint">-</span>'))+"</td>"+
@@ -6940,7 +7024,7 @@ function promoAllRows(ym){
   return rows;
 }
 function renderPromoAdmin(){
-  if(!isAdmin())return;
+  if(!isStaff())return;
   try{promoPushSnapshot(curYm());}catch(e){}
   var ym=curYm(),pool=promoPoolOf(ym),all=promoAllRows(ym);
   var totalFee=0,ordersN=0;
@@ -7049,6 +7133,7 @@ function settlePromoMonth(ym){
   authReq("/rest/v1/rpc/promo_settle_write",{p_month:ym,p_pool:pool.pool,p_total_points:tot,p_rows:rows}).then(function(r){
     var j=r.ok?r.json:null;
     if(j&&j.ok)toast("已生成 "+ym+" 结算快照（"+j.rows+" 人）","ok");
+    if(j&&j.ok)addLog("推广结算",ym,"生成结算快照 "+j.rows+" 人");
     else toast("结算写入失败，请检查网络或联系技术","err");
   }).catch(function(){toast("结算写入失败（网络异常）","err");});
 }
@@ -7204,10 +7289,75 @@ function doWithdraw(){
   saveDB();
   closeModal("withdrawMask");
   toast("已为 "+c.name+" 提现 "+fmtMoney(amt),"ok");
+  addLog("佣金提现",c.name,fmtMoney(amt));
 }
 
 /* ================= 客户档案 ================= */
 function customerById(id){return (DB.customers||[]).find(function(c){return c.id===id;});}
+function balNum(v){return Math.max(0,Math.round((+v||0)*100)/100);}
+function custWallet(c){return {own:balNum(c&&c.ownBalance),gift:balNum(c&&c.giftBalance)};}
+function walletDeduct(cid,amount){
+  var c=customerById(cid);if(!c)return {gift:0,own:0,left:amount};
+  amount=balNum(amount);if(amount<=0)return {gift:0,own:0,left:0};
+  var w=custWallet(c),gift=0,own=0;
+  gift=Math.min(w.gift,amount);w.gift-=gift;amount-=gift;
+  if(amount>0){own=Math.min(w.own,amount);w.own-=own;amount-=own;}
+  c.giftBalance=balNum(w.gift);c.ownBalance=balNum(w.own);c.updatedAt=new Date().toISOString();
+  return {gift:balNum(gift),own:balNum(own),left:balNum(amount)};
+}
+var balanceEdit={cid:null,mode:"own"};
+function openBalanceModal(cid,mode){
+  if(!isStaff()){toast("无权限调整余额","err");return;}
+  var c=customerById(cid);if(!c)return;
+  balanceEdit={cid:cid,mode:mode};
+  var w=custWallet(c);
+  $("balanceTitle").textContent=mode==="own"?"修改自有余额（可退）":"赠送额度（不可退）";
+  $("balanceCurrent").textContent="当前"+(mode==="own"?"自有余额":"赠送额度")+"："+fmtMoney(mode==="own"?w.own:w.gift);
+  $("balanceHint").textContent=mode==="own"?"自有余额可退；消费时先扣赠送额度，再扣自有余额。":"赠送额度只能到店消费抵扣，不可提现、不参与退款。";
+  $("balanceInput").value=String(mode==="own"?w.own:w.gift);
+  showModal("balanceMask");
+  setTimeout(function(){var i=$("balanceInput");i.focus();i.select();},50);
+}
+function confirmBalanceEdit(){
+  var c=customerById(balanceEdit.cid);if(!c){closeModal("balanceMask");return;}
+  var n=parseFloat($("balanceInput").value);
+  if(isNaN(n)||n<0){toast("请输入不小于 0 的金额","err");return;}
+  n=balNum(n);
+  if(balanceEdit.mode==="own"){c.ownBalance=n;toast("自有余额已改为 "+fmtMoney(n));}
+  else{c.giftBalance=n;toast("赠送额度已设为 "+fmtMoney(n));}
+  addLog(balanceEdit.mode==="own"?"充值自有余额":"设置赠送额度",c.name,fmtMoney(n));
+  c.updatedAt=new Date().toISOString();saveDB();
+  if(cloudMode&&sess)cloudOps_pushCustomer(c);
+  closeModal("balanceMask");
+  renderCustomerConsumptionManager();
+}
+function adjustOwnBalance(cid){openBalanceModal(cid,"own");}
+function grantGiftBalance(cid){openBalanceModal(cid,"gift");}
+function logActor(){
+  if(shareSess&&shareSess.name)return shareSess.name;
+  if(sess&&sess.user)return sess.user.email||sess.user.id||"管理员";
+  return "本地";
+}
+function addLog(action,target,detail){
+  try{
+    if(!DB.logs)DB.logs=[];
+    var t=new Date();
+    var entry={id:uid(),time:t.toISOString(),minute:t.getFullYear()+"-"+pad(t.getMonth()+1)+"-"+pad(t.getDate())+" "+pad(t.getHours())+":"+pad(t.getMinutes()),actor:logActor(),role:(shareSess?"share":(myRole||"local")),action:action,target:target||"",detail:detail||""};
+    DB.logs.unshift(entry);
+    if(DB.logs.length>800)DB.logs=DB.logs.slice(0,800);
+    saveDB({skipPush:true});
+    if(cloudMode&&sess)cloudUpsert("logs",[entry],"id").catch(function(){});
+  }catch(e){}
+}
+function renderLogs(){
+  var box=$("logList");if(!box)return;
+  var rows=DB.logs||[];
+  if(!rows.length){box.innerHTML='<div class="empty"><div class="big">📝</div><h3>暂无操作记录</h3></div>';return;}
+  var html='<table><tr><th>时间</th><th>操作人</th><th>角色</th><th>动作</th><th>对象</th><th>说明</th></tr>';
+  rows.forEach(function(r){html+='<tr><td>'+esc(r.minute||"")+'</td><td>'+esc(r.actor||"")+'</td><td>'+esc(r.role||"")+'</td><td>'+esc(r.action||"")+'</td><td>'+esc(r.target||"")+'</td><td>'+esc(r.detail||"")+'</td></tr>';});
+  html+='</table>';box.innerHTML=html;
+}
+
 /* 散客下单自动建档：散客预约/直购/出租时按姓名建档（普通客户、无介绍人）；
    之后可在客户档案里把身份改成共享股东/普通客户，并绑定到任意股东名下。
    注意：绑定前已产生的订单在预约单上留有 referrer 快照，不计佣金；绑定后新单才计。 */
@@ -7240,7 +7390,7 @@ function ensureCustFromOrder(name,phone){
   name=String(name||"").trim(); if(!name)return "";
   var hit=(DB.customers||[]).find(function(c){return c.name===name&&String(c.name||"").indexOf("__DEL__")!==0;});
   if(hit)return hit.id;
-  var c={id:uid(),name:name,phone:String(phone||"").trim(),type:"normal",referrer:"",note:"散客自动建档（"+todayStr()+"）",color:"#6b7280",updatedAt:new Date().toISOString()};
+  var c={id:uid(),name:name,phone:String(phone||"").trim(),type:"normal",referrer:"",note:"散客自动建档（"+todayStr()+"）",color:"#6b7280",ownBalance:0,giftBalance:0,updatedAt:new Date().toISOString()};
   DB.customers.push(c);
   toast("已自动录入客户档案："+name);
   return c.id;
@@ -7347,7 +7497,7 @@ function loadReferrerOptions(sel){
     }
   }
 function openCustomerModal(id,presetReferrer){
-  if(!canEdit()){toast("无权限操作客户档案","err");return;}
+  if(!isStaff()){toast("无权限操作客户档案","err");return;}
   var c=id?customerById(id):null;
   editingCustomerId=id||null;
   $("customerModalTitle").textContent=c?"编辑客户":"新增客户";
@@ -7379,11 +7529,12 @@ function cloudOps_pushCustomer(c){
     else if(k==="login_pwd_plain")o.login_pwd_plain=(c.login_pwd_plain==null)?"":c.login_pwd_plain;
     else o[k]=(c[k]!==undefined)?c[k]:null;
   });
+  o.own_balance=balNum(c.ownBalance);o.gift_balance=balNum(c.giftBalance);
   o.updated_at=new Date().toISOString();
   cloudUpsert("customers",[o],"id").catch(function(){});
 }
 function saveCustomer(){
-  if(!canEdit()){toast("无权限操作客户档案","err");return;}
+  if(!isStaff()){toast("无权限操作","err");return;}
   var name=$("cName").value.trim();
   if(!name){toast("请填写客户姓名","err");return;}
   var phone=$("cPhone").value.trim();
@@ -7404,17 +7555,20 @@ function saveCustomer(){
     }
   }
   if(editingCustomerId){
+    if(!canEdit()){toast("仅管理员可编辑客户资料","err");return;}
     var c=customerById(editingCustomerId);
     c.name=name;c.phone=phone;c.type=type;c.referrer=referrer;c.note=note;
     c.login_enabled=loginEnabled;c.login_pwd=loginEnabled?loginPwdVal:"";c.login_pwd_plain=loginEnabled?plainPwdVal:"";
     c.updatedAt=new Date().toISOString(); // 编辑必须打时间戳：否则云端旧 updated_at 更新，本机会被判"过期"不再上推，拉取又覆盖回旧身份
     saveDB();toast("客户信息已更新");
+    addLog("编辑客户",c.name,c.phone?("电话 "+c.phone):"");
     cloudOps_pushCustomer(c);
   }else{
     DB.customers=DB.customers||[];
     DB.customers.push({id:uid(),name:name,phone:phone,type:type,referrer:referrer,account_email:"",note:note,color:"#6b7280",
-      login_enabled:loginEnabled,login_pwd:loginEnabled?loginPwdVal:"",login_pwd_plain:loginEnabled?plainPwdVal:"",updatedAt:new Date().toISOString()});
+      login_enabled:loginEnabled,login_pwd:loginEnabled?loginPwdVal:"",login_pwd_plain:loginEnabled?plainPwdVal:"",ownBalance:0,giftBalance:0,updatedAt:new Date().toISOString()});
     saveDB();toast("客户已添加");
+    addLog("新增客户",name,phone?("电话 "+phone):"");
   }
   closeModal("customerMask");
   renderCustomers();
@@ -7434,6 +7588,7 @@ function delCustomer(id){
     +(cons.length?("（该客户名下 "+cons.length+" 条消费台账会一并删除，统计报表同步更新）"):"")
     +(appts.length?("（该客户名下 "+appts.length+" 条预约会一并删除，预约日历同步更新）"):"");
   if(!confirm("确定删除客户「"+c.name+"」？"+tip))return;
+addLog("删除客户",c.name,"");
 DB.customers=DB.customers.filter(function(x){return x.id!==id;});
   DB.customers.forEach(function(x){if(x.referrer===id)x.referrer="";});
   // 预约同步清理：删客户后其名下预约不再留在日历里（避免出现已删客户的空预约）
@@ -7541,9 +7696,11 @@ function saveMember(){
     m.name=name;m.role=$("mRole").value.trim();m.phone=$("mPhone").value.trim();
     m.status=$("mStatus").value;if(color)m.color=color;
     saveDB();toast("成员信息已更新");
+    addLog("编辑成员",name,$("mPhone").value.trim());
   }else{
     DB.members.push({id:uid(),name:name,role:$("mRole").value.trim(),phone:$("mPhone").value.trim(),status:$("mStatus").value,color:color||colorOf(DB.members.length)});
     saveDB();toast("成员已添加");
+    addLog("新增成员",name,$("mPhone").value.trim());
   }
   closeModal("memberMask");
   renderMembers();
@@ -7559,6 +7716,7 @@ DB.members=DB.members.filter(function(x){return x.id!==id;});
   markDeleted("members",id);
   if(cloudMode&&sess){cloudSoftDelete("members",id).catch(function(e){toast("云端删除失败："+(e&&e.message?e.message:e),"err");});}
   saveDB();toast("成员已删除");
+  addLog("删除成员",m.name,"");
 }
 
 /* ================= 项目与时段 ================= */
@@ -7704,6 +7862,7 @@ function delPkg(id){
   // 同步删除云端（硬删，云端不留墓碑行；本地墓碑防被重新拉回/上推）
   if(cloudMode&&sess&&isValidUUID(id)){cloudSoftDelete("packages",id).catch(function(e){toast("云端删除套餐失败："+((e&&e.message)||"请检查登录后重试"),"err");});}
   saveDB();toast("套餐已删除");
+  addLog("删除套餐",p.name||"","");
   renderPackages();
 }
 function onSIsRentChange(){
@@ -7766,6 +7925,7 @@ DB.services=DB.services.filter(function(x){return x.id!==id;});
   markDeleted("services",id);
   if(cloudMode&&sess){cloudSoftDelete("services",id).catch(function(e){toast("云端删除失败："+(e&&e.message?e.message:e),"err");});}
   saveDB();toast("项目已删除");
+  addLog("删除项目",s.name,"");
 }
 function renderSchedule(){
   $("cfgStart").value=DB.schedule.start||"09:00";
@@ -7830,7 +7990,7 @@ function openApptModal(id){
   var fields=["aDate","aTime","aService","aMember","aDuration","aStatus","aClient","aCustPick","aPhone","aNote"];
   fields.forEach(function(id2){$(id2).disabled=readonly;});
   $("apptSaveBtn").style.display=readonly?"none":"";
-  $("checkoutBtn").style.display=(canEdit()&&a&&a.status!=="cancelled")?"":"none";
+  $("checkoutBtn").style.display=(isStaff()&&a&&a.status!=="cancelled")?"":"none";
   showModal("apptMask");
   checkConflict();
 }
@@ -7907,7 +8067,7 @@ function saveAppt(){
     var hitC=(DB.customers||[]).find(function(c){return c.name===client;});
     if(hitC)custId=hitC.id;
   }
-  if(!custId&&isAdmin())custId=ensureCustFromOrder(client,$("aPhone").value.trim());
+  if(!custId&&isStaff())custId=ensureCustFromOrder(client,$("aPhone").value.trim());
   /* 共享股东帮散客预约：自动建普通客户档案并绑定"介绍人=该股东"，之后这单计入该股东直推业绩 */
   if(!custId&&shareSess&&client)custId=ensureCustForShare(client,$("aPhone").value.trim(),shareSess.cid);
   var prev=editingApptId?DB.appointments.find(function(x){return x.id===editingApptId;}):null;
@@ -7926,6 +8086,7 @@ function saveAppt(){
     var idx=DB.appointments.findIndex(function(x){return x.id===editingApptId;});
     DB.appointments[idx]=data;
     toast("预约已更新");
+    addLog("修改预约",client,date+" "+time);
     notifyAppt("您有一单客户预约需要处理","预约客户：「"+client+"」\n预约时间："+date+" "+time);
   }else{
     DB.appointments.push(data);
@@ -7939,6 +8100,7 @@ function saveAppt(){
     }else{
       // 管理员：持久弹窗 + 语音播报 + 浏览器通知
       toast("预约已创建");
+      addLog("新建预约",client,date+" "+time);
       var detail="预约客户：「"+client+"」<br>预约时间："+date+" "+time;
       if(svid){var svc=serviceById(svid);if(svc)detail+="<br>预约项目："+svc.name;}
       if(mid){var mem=memberById(mid);if(mem)detail+="<br>服务人员："+mem.name;}
@@ -7965,6 +8127,7 @@ DB.appointments=DB.appointments.filter(function(x){return x.id!==id;});
   markDeleted("appointments",id);
   if(cloudMode&&sess){cloudDeleteRows("appointments",[id]).catch(function(e){toast("云端删除失败："+(e&&e.message?e.message:e),"err");});}
   saveDB();toast("预约已删除");
+  addLog("删除预约",a.client,a.date+" "+a.time);
   renderAll(); // 同步刷新工作台 / 日历 / 统计报表 / 共享板块 / 客户详情数据源
 }
 $("btnGlobalAdd").addEventListener("click",function(){
@@ -7998,6 +8161,7 @@ function delPkgCard(bid){
     if(refIds.length)cloudDeleteRows("refunds",refIds).catch(function(){});
   }
   toast("套餐卡已删除");
+  addLog("删除套餐卡",b.name||b.pkgName,fmtMoney(b.price));
   if(typeof renderAll==="function")renderAll();
   if(b.customerId&&typeof openCustomerConsumptionManager==="function")openCustomerConsumptionManager(b.customerId);
 }
@@ -8052,6 +8216,7 @@ function confirmRefundPkg(){
   b.refundAt=todayStr()+" "+pad(new Date().getHours())+":"+pad(new Date().getMinutes());
   b.refundAmount=Math.round(amt*100)/100;
   b.usedAmount=Math.round(((+b.price||0)-amt)*100)/100;
+  var _rc=b.customerId?customerById(b.customerId):null; if(_rc){_rc.giftBalance=0;_rc.updatedAt=new Date().toISOString();}
   // 退款记录（保留供统计报表查看）
   DB.refunds=DB.refunds||[];
   DB.refunds.push({id:uid(),cardId:b.id,date:todayStr(),time:pad(new Date().getHours())+":"+pad(new Date().getMinutes()),
@@ -8069,6 +8234,7 @@ function confirmRefundPkg(){
   }
   closeModal("refundMask");
   toast("已退款「"+b.name+"」"+fmtMoney(amt)+"，预拿佣金已取消");
+  addLog("套餐退款",b.client||b.name,fmtMoney(amt));
   renderAll(); // 全局刷新：杨亚拥等上级的可预拿佣金、统计报表等所有视图同步更新（退款卡已排除）
   if($("customerConsumptionBody"))openCustomerConsumptionManager(b.customerId||"");
 }
@@ -8163,7 +8329,7 @@ function isFreeGiftAppt(a){
   return true;
 }
 function openCheckout(id){
-  if(!canEdit()){toast("仅管理员可以结账","err");return;}
+  if(!isStaff()){toast("无权限结账","err");return;}
   var a=DB.appointments.find(function(x){return x.id===id;});
   if(!a)return;
   if(a.status==="cancelled"){toast("已取消的预约不能结账","err");return;}
@@ -8258,7 +8424,7 @@ function onCoPickPkg(cardId){
   }
 }
 function saveCheckout(){
-  if(!canEdit()){toast("仅管理员可以结账","err");return;}
+  if(!isStaff()){toast("无权限结账","err");return;}
   var a=DB.appointments.find(function(x){return x.id===checkoutApptId;});
   if(!a){closeModal("checkoutMask");return;}
   var amt=Math.max(0,parseFloat($("coAmount").value)||0);
@@ -8268,7 +8434,14 @@ function saveCheckout(){
   else if(!method){toast("请选择收款方式","err");return;}
   var sv=a.serviceId?serviceById(a.serviceId):null;
   var cust=custOfAppt(a);
-  var redeemNote="";
+    var _walletPay=null;
+    if(method==="wallet"&&amt>0){
+      if(!cust){toast("钱包扣款：未匹配到客户档案","err");return;}
+      var _w0=custWallet(cust);var _wTotal=balNum(_w0.own+_w0.gift);
+      if(_wTotal<amt){toast("钱包余额不足：还差 "+fmtMoney(balNum(amt-_wTotal))+","+"err");return;}
+      _walletPay=walletDeduct(cust.id,amt);
+    }
+    var redeemNote="";
   // 套餐卡核销：扣减对应项目次数，本次不收款；佣金=（本次核销实收−项目成本）×30%
   var pkgUsed=false;
   if(coRedeemPkg){
@@ -8299,6 +8472,7 @@ function saveCheckout(){
   a.updatedAt=new Date().toISOString(); // 结账时间戳：合并时本地优先，防云端旧值覆盖实时状态
   if(redeemNote)a.note=(a.note?a.note+" · ":"")+"套餐核销："+redeemNote;
   if(isGift)a.note=(a.note?a.note+" · ":"")+"免费名额核销（不收款）";
+  if(_walletPay&&(_walletPay.gift>0||_walletPay.own>0))a.note=(a.note?a.note+" · ":"")+"钱包抵扣（赠送 "+fmtMoney(_walletPay.gift)+" + 自有 "+fmtMoney(_walletPay.own)+"）";
   if(sv){a.unitPrice=custPrice(sv,cust);a.serviceCost=(+sv.cost||0);}else{a.unitPrice=null;a.serviceCost=null;}
   saveDB();
   if(pkgUsed)pushPkgCards([coRedeemPkg]); // 核销扣次后立即上云，股东端套餐剩余次数同步
@@ -8312,6 +8486,7 @@ function saveCheckout(){
   closeModal("checkoutMask");
   toast(redeemNote?("已核销套餐卡："+redeemNote):(isGift?"已核销免费领取名额（不收款）":(amt>0?("已收款 "+fmtMoney(amt)+"（"+(PAY_METHODS[method]||method)+"）"):"已结账（金额为 0）")));
   upsertConsumptionFromAppt(a,"checkout");
+  addLog("预约结算",(cust?cust.name:(a.client||"")),fmtMoney(amt)+" · "+(PAY_METHODS[method]||method));
   openReceipt(checkoutApptId);
 }
 
@@ -8527,11 +8702,11 @@ function resetBuy(){
   renderBuy();
 }
 function saveDirectBuy(){
-  if(!canEdit()){toast("仅管理员可以收款","err");return;}
+  if(!isStaff()){toast("无权限收款","err");return;}
   var client=$("buyClient").value.trim();
   if(!client){toast("请填写客户姓名","err");return;}
   var c=buyCust(),isShare=!!(c&&c.type==="shareholder");
-  if(!c&&isAdmin()){
+  if(!c&&isStaff()){
     var _ncid=ensureCustFromOrder(client,$("buyPhone").value.trim());
     if(_ncid){c=customerById(_ncid)||null;isShare=false;}
   }
@@ -8575,7 +8750,14 @@ function saveDirectBuy(){
   });
   if(!items.length){toast("请选择至少一个项目或套餐","err");return;}
   var method=$("buyMethod").value;
-  if(!method){toast("请选择收款方式","err");return;}
+    if(!method){toast("请选择收款方式","err");return;}
+    var _walletPay2=null;
+    if(method==="wallet"&&total>0){
+      if(!c){toast("钱包扣款：未匹配到客户档案","err");return;}
+      var _w2=custWallet(c);var _w2t=balNum(_w2.own+_w2.gift);
+      if(_w2t<total){toast("钱包余额不足：还差 "+fmtMoney(balNum(total-_w2t))+","+"err");return;}
+      _walletPay2=walletDeduct(c.id,total);
+    }
   var now=new Date();
   var pkgFirstName=pkgSel.length?pkgSel[0].name:"";
   // 股东额度核销标记：免费/兑换次数按单记账（×N 让云端按次数计）
@@ -8599,6 +8781,7 @@ function saveDirectBuy(){
     serviceName:pkgFirstName||"",items:items,
     updatedAt:now.toISOString()
   };
+  if(_walletPay2&&(_walletPay2.gift>0||_walletPay2.own>0)){rec.note=(rec.note?rec.note+" · ":"")+"钱包抵扣（赠送 "+fmtMoney(_walletPay2.gift)+" + 自有 "+fmtMoney(_walletPay2.own)+"）";}
   DB.appointments.push(rec);
   // 生成套餐卡记录（预存款，含各项目剩余次数；并锁定套餐佣金：利润×比例÷总次数=每次核销佣金）
   var newCardIds=[];
@@ -8658,6 +8841,7 @@ function saveDirectBuy(){
   closeModal("checkoutMask");
   toast(redeemLog.length?("已收款 "+fmtMoney(total)+"（"+(PAY_METHODS[method]||method)+"）· 核销："+redeemLog.join("、")):("已收款 "+fmtMoney(total)+"（"+(PAY_METHODS[method]||method)+"）"));
   upsertConsumptionFromAppt(rec,"buy");
+  addLog("直接购买",client,fmtMoney(total)+" · "+(PAY_METHODS[method]||method));
   _buyQuotaAt=0;_buyQuota=null; // 额度已消耗，下次重新取
   resetBuy();
   openReceipt(rec.id);
@@ -8843,6 +9027,7 @@ function delDirectAppt(btn){
   }
   saveDB();
   toast("直购记录已删除"+(cardIds.length?"，套餐卡 "+cardIds.length+" 张已一并删除":""));
+  addLog("删除直购记录",a.client,a.date+" "+a.time);
   renderAll(); // 同步刷新工作台 / 预约 / 统计报表 / 共享板块等所有视图
 }
 /* 统计报表页：按当前统计周期渲染消费明细台账（支持搜索） */
@@ -8929,6 +9114,7 @@ function saveConsumption(){
   saveDB();
   closeModal("consumptionMask");
   toast("消费记录已保存");
+  addLog("保存消费记录",custName||"散客",item+" "+fmtMoney(amt));
 }
 function delConsumption(id){
   if(!canEdit()){toast("仅管理员可删除消费记录","err");return;}
@@ -8960,6 +9146,7 @@ function delConsumption(id){
   if(cloudMode&&sess){cloudDeleteRows("consumptions",[id]).catch(function(e){toast("云端删除记录失败："+(e&&e.message?e.message:e),"err");});}
   saveDB();
   toast("消费记录已删除"+(r.apptId?"（关联预约已同步删除）":""));
+  addLog("删除消费记录",r.customer||"散客",r.item+" "+fmtMoney(r.amount||0));
   renderAll(); // 同步刷新工作台 / 预约 / 统计报表 / 共享板块等所有视图
 }
 
@@ -9059,6 +9246,7 @@ function saveRent(){
   DB.appointments.push(rec);
   saveDB();
   toast("已登记出租「"+s.name+"」给 "+client+"，"+(days+" 天")+"，应还 "+due+"，归还后结算 "+fmtMoney(fee));
+  addLog("出租登记",client,s.name+" "+days+" 天");
   resetRent();
 }
 var returnRentId=null;
@@ -9107,7 +9295,7 @@ function openReturnRent(id){
   var a=DB.appointments.find(function(x){return x.id===id;});
   if(!a){toast("未找到该出租记录","err");return;}
   if(a.kind!=="rent"||a.status!=="rented"){toast("该记录不是「出租中」状态，无需归还","err");return;}
-  if(!canEdit()){toast("仅管理员可以操作归还","err");return;}
+  if(!isStaff()){toast("无权限操作归还","err");return;}
   returnRentId=id;
   var sv=a.serviceId?serviceById(a.serviceId):null;
   var c=a.customer_id?customerById(a.customer_id):null;
@@ -9141,7 +9329,7 @@ function saveReturnRent(){
   if(!returnRentId)return;
   var a=DB.appointments.find(function(x){return x.id===returnRentId;});
   if(!a){toast("未找到该出租记录","err");return;}
-  if(!canEdit()){toast("仅管理员可以执行归还","err");return;}
+  if(!isStaff()){toast("无权限归还","err");return;}
   var days=Math.max(1,parseInt($("retDays").value,10)||1);
   if(isNaN(days)||days<1){toast("请填写正确的实际出租天数","err");return;}
   var sv=a.serviceId?serviceById(a.serviceId):null;
@@ -9197,6 +9385,7 @@ function saveReturnRent(){
   saveDB();
   // 出租归还收款后登记消费台账（统计报表-消费明细显示；纯套餐核销 0 元收款也记录；同单只更新不重复）
   try{upsertConsumptionFromAppt(a,"checkout");saveDB();}catch(e){}
+  addLog("归还结算",a.client||"",fmtMoney(amount)+" · "+(PAY_METHODS[method]||method));
   // 归还/结算后立即单条上推：共享股东走 pushShareAppt RPC
   if(cloudMode&&shareSess){
     try{pushShareAppt(a);}catch(e){}
@@ -9339,6 +9528,7 @@ if(!confirm("载入示例数据将覆盖当前全部数据（包含 4 位成员�
   migrateShortIds();
   saveDB();
   toast("示例数据已载入");
+  addLog("载入示例数据","","");
 }
 function confirmClear(){
   if(!canEdit()){toast("普通用户无权执行数据管理","err");return;}
@@ -9346,6 +9536,7 @@ function confirmClear(){
   if(word===null)return;
   if(String(word).trim()!=="清空"){toast("确认词不对，已取消","err");return;}
   if(!confirm("最后确认：真的要把全店数据（含 9 位股东客户）全部删掉吗？"))return;
+  addLog("全店清空","","高危：删除全部客户/成员/项目/预约");
   if(cloudMode&&sess){
     var tables=["members","services","appointments","schedule","customers","consumptions"];
     var doClear=function(i){
@@ -9376,6 +9567,7 @@ function clearTestData(){
     saveTomb();
     saveDB();
     toast("预约与统计数据已清空");
+    addLog("清空预约与统计","","");
     if(typeof renderDataPage==="function")renderDataPage();
   };
   if(cloudMode&&sess){
@@ -9778,6 +9970,11 @@ function renderCustomerConsumptionManager(){
             '<div>本月佣金：<b style="font-size:18px;font-weight:800;color:#16a34a">'+fmtMoney(promoFeesOf(c.id,ym2).fee)+'</b>　可预拿佣金：<b style="font-size:18px;font-weight:800;color:#d97706">'+fmtMoney(pkgPendingCommOf(c.id))+'</b></div>'+
             '<div>累计推广佣金：<b style="color:var(--text-1)">'+fmtMoney(csum2.total)+'</b>　已提现 '+fmtMoney(csum2.withdrawn)+' · 待提现 '+fmtMoney(csum2.pending)+'</div>'
             :'<div>该客户为普通客户，无推广佣金。</div>')+
+          '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border-2)"><div style="display:flex;gap:10px;flex-wrap:wrap">'+
+          '<div style="flex:1;min-width:90px;background:#fff;border:1px solid var(--border-2);border-radius:10px;padding:10px;text-align:center"><div style="font-size:18px;font-weight:800;color:var(--text-1)">'+fmtMoney(balNum(c.ownBalance))+'</div><div class="hint">自有余额(可退)</div></div>'+
+          '<div style="flex:1;min-width:90px;background:#fff;border:1px solid var(--border-2);border-radius:10px;padding:10px;text-align:center"><div style="font-size:18px;font-weight:800;color:#d97706">'+fmtMoney(balNum(c.giftBalance))+'</div><div class="hint">赠送额度(不可退)</div></div>'+
+          '</div>'+(isStaff()?'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-sm" style="flex:1" type="button" onclick="adjustOwnBalance(\''+c.id+'\')">改自有余额</button><button class="btn btn-sm btn-ghost" style="flex:1" type="button" onclick="grantGiftBalance(\''+c.id+'\')">赠送额度</button></div>':'')+
+          '</div>'+
           '</div></div>'+
         '<div style="min-width:230px;flex:1;display:flex;flex-direction:column;gap:10px">'+
           '<div style="display:flex;gap:10px;flex-wrap:wrap">'+
@@ -9969,6 +10166,17 @@ function openConsumptionModalFromCC(){
 }
 </script>
 <!-- 模态框：总消费记录 -->
+<div class="mask" id="balanceMask">
+  <div class="modal">
+    <div class="modal-head"><h3 id="balanceTitle">余额调整</h3><button class="modal-x" type="button" onclick="closeModal('balanceMask')">✕</button></div>
+    <div class="modal-body">
+      <div class="co-summary" id="balanceCurrent"></div>
+      <div class="form-item full"><label>金额（元）</label><input type="number" id="balanceInput" min="0" step="0.01" inputmode="decimal"></div>
+      <div class="hint" id="balanceHint" style="margin-top:8px"></div>
+    </div>
+    <div class="modal-foot"><button class="btn btn-ghost" type="button" onclick="closeModal('balanceMask')">取消</button><button class="btn btn-primary" type="button" onclick="confirmBalanceEdit()">保存</button></div>
+  </div>
+</div>
 <div class="mask" id="consumptionMask">
   <div class="modal">
     <div class="modal-head"><h3 id="consumptionModalTitle">新增消费记录</h3><button class="modal-x" type="button" onclick="closeModal('consumptionMask')">✕</button></div>
