@@ -794,6 +794,34 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
 @media(max-width:560px){.svc-price b{font-size:20px}.svc-price em{font-size:11.5px}}
 #live .live-sub{margin-top:0}
 #live .sub-h{text-align:left}
+/* ===== v12：首页活动弹窗（正方形、圆角、红底黄字、居中） ===== */
+html.promo-open{overflow:hidden}
+.promo-mask{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px;
+  background:rgba(4,9,13,.68);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.promo-mask[hidden]{display:none}
+.promo-card{position:relative;width:min(92vw,420px);aspect-ratio:1/1;border-radius:24px;overflow:hidden;
+  background:radial-gradient(120% 90% at 50% 0%,#C8302F 0%,#A81F23 46%,#7E1418 100%);
+  border:1px solid rgba(255,211,77,.42);
+  box-shadow:0 26px 70px rgba(0,0,0,.6),0 0 0 6px rgba(255,211,77,.06),inset 0 0 40px rgba(0,0,0,.28)}
+.promo-card::before,.promo-card::after{content:"";position:absolute;width:120px;height:120px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,211,77,.22),transparent 70%);pointer-events:none}
+.promo-card::before{top:-46px;left:-46px}
+.promo-card::after{bottom:-52px;right:-46px}
+.promo-inner{position:relative;z-index:1;width:100%;height:100%;padding:40px 24px 28px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;text-align:center;overflow:auto;box-sizing:border-box}
+.promo-title{font-family:var(--serif);font-weight:700;font-size:clamp(19px,4.6vw,26px);letter-spacing:.1em;margin:0 0 16px;
+  color:#FFE7A6;text-shadow:0 2px 0 rgba(0,0,0,.3)}
+.promo-line{margin:7px 0;font-size:clamp(14px,3.6vw,17px);line-height:1.45;color:#FFD34D;letter-spacing:.03em}
+.promo-line b{font-family:var(--serif);font-size:clamp(21px,5.8vw,29px);font-weight:700;color:#FFF1C0;
+  letter-spacing:.02em;text-shadow:0 2px 0 rgba(122,10,14,.55)}
+.promo-note{margin:18px 0 0;padding-top:12px;font-size:12px;letter-spacing:.06em;color:rgba(255,214,120,.92);
+  border-top:1px dashed rgba(255,211,77,.4);width:100%}
+.promo-x{position:absolute;top:10px;right:10px;z-index:2;width:34px;height:34px;border-radius:50%;cursor:pointer;
+  border:1px solid rgba(255,211,77,.5);background:rgba(0,0,0,.22);color:#FFD34D;font-size:19px;line-height:1;
+  display:flex;align-items:center;justify-content:center}
+.promo-x:hover{background:rgba(0,0,0,.38)}
+@media(max-width:420px){.promo-inner{padding:34px 18px 22px}.promo-card{border-radius:20px}}
+
 /* ===== v8：门店动态只留 3 条 ===== */
 .deals-box{height:208px !important;min-height:0 !important;overflow:hidden}
 @media(min-width:768px){.deals-box{height:212px !important}}
@@ -2076,6 +2104,20 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
   });
 })();
 </script>
+<!-- ===== 活动弹窗（后台「活动弹窗」开启后才显示） ===== -->
+<div class="promo-mask" id="promoMask" hidden>
+  <div class="promo-card" role="dialog" aria-modal="true" aria-label="门店活动">
+    <button class="promo-x" type="button" aria-label="关闭活动">×</button>
+    <div class="promo-inner">
+      <h3 class="promo-title" data-c="promo.title">活动有奖 · 赶紧行动</h3>
+      <p class="promo-line" data-c="promo.l1">消费或充值满：5000 元</p>
+      <p class="promo-line"><b data-c="promo.l2">送 10000 元</b></p>
+      <p class="promo-line"><b data-c="promo.l3">返 5000 元现金</b></p>
+      <p class="promo-line"><b data-c="promo.l4">抽 10000 元摩托车（20 台）</b></p>
+      <p class="promo-note" data-c="promo.note">此次活动只限门店共享股东</p>
+    </div>
+  </div>
+</div>
 <script>
 /* ===== 云端文案：后台「官网内容」页修改后，这里自动覆盖默认文字与图片 ===== */
 (function(){
@@ -2094,7 +2136,29 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
     });
     tb.innerHTML=buf;
   }
+  var PROMO_KEY="yx_promo_last";
+  function promoDay(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
+  function promoApply(data){
+    var box=document.getElementById("promoMask");if(!box)return;
+    var on=String(data["promo.on"]||"")==="1";
+    if(!on){box.hidden=true;document.documentElement.classList.remove("promo-open");return;}
+    var shut=false;try{shut=(localStorage.getItem(PROMO_KEY)===promoDay());}catch(e){}
+    if(shut){box.hidden=true;return;}
+    box.hidden=false;document.documentElement.classList.add("promo-open");
+  }
+  function promoInit(){
+    var box=document.getElementById("promoMask");if(!box)return;
+    function close(){
+      box.hidden=true;document.documentElement.classList.remove("promo-open");
+      try{localStorage.setItem(PROMO_KEY,promoDay());}catch(e){}
+    }
+    var x=box.querySelector(".promo-x");if(x)x.addEventListener("click",close);
+    box.addEventListener("click",function(e){if(e.target===box)close();});
+    document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!box.hidden)close();});
+  }
+  promoInit();
   function render(data){
+    try{promoApply(data);}catch(e){}
     Object.keys(data).forEach(function(k){
       var v=data[k];
       if(v===null||v===undefined)return;
