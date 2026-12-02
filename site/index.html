@@ -778,12 +778,22 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
 
 
 /* ===== v7：我们做的事 / 明码价目 上移并左对齐 ===== */
-#services,#price{padding-top:40px}
-@media(min-width:768px){#services,#price{padding-top:64px}}
-#services .section-head,#price .section-head{align-items:flex-start;text-align:left;margin-bottom:38px}
-#services .section-head .lead,#price .section-head .lead{text-align:left;max-width:34em}
-#services .h2::after,#price .h2::after{margin-left:0;margin-right:auto}
+#services,#live{padding-top:40px}
+@media(min-width:768px){#services,#live{padding-top:64px}}
+#services .section-head{align-items:flex-start;text-align:left;margin-bottom:38px}
+#services .section-head .lead{text-align:left;max-width:34em}
+#services .h2::after{margin-left:0;margin-right:auto}
 
+/* ===== v11：价格并入服务名后 ===== */
+.svc-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px}
+.svc-head .svc-title{margin-top:10px}
+.svc-price{display:inline-flex;align-items:baseline;gap:8px;white-space:nowrap}
+.svc-price b{font-family:var(--serif);font-weight:700;font-size:clamp(19px,2.4vw,24px);color:var(--gold);letter-spacing:.02em}
+.svc-price em{font-style:normal;font-size:12px;color:rgba(169,180,184,.9);letter-spacing:.02em}
+.svc-price em i{font-style:normal;color:#E4D3A8}
+@media(max-width:560px){.svc-price b{font-size:20px}.svc-price em{font-size:11.5px}}
+#live .live-sub{margin-top:0}
+#live .sub-h{text-align:left}
 /* ===== v8：门店动态只留 3 条 ===== */
 .deals-box{height:208px !important;min-height:0 !important;overflow:hidden}
 @media(min-width:768px){.deals-box{height:212px !important}}
@@ -806,7 +816,6 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
     <nav class="nav-links" aria-label="主导航">
       <a href="#about">关于</a>
       <a href="#services">服务</a>
-      <a href="#price">价目</a>
       <a href="#holder">共享股东</a>
       <a href="#store">门店</a>
     </nav>
@@ -916,7 +925,7 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
         </div>
         <div>
           <span class="svc-no">01</span>
-          <h3 class="svc-title" data-c="svc.title1">苗衣租售</h3>
+          <div class="svc-head"><h3 class="svc-title" data-c="svc.title1">苗衣租售</h3><span class="svc-price"><b data-c="svc.price1">¥29.90/天</b><em>共享股东 <i data-c="svc.sh1">¥19.90/天</i></em></span></div>
           <p class="svc-text" data-c="svc.t1">只要我们还身处苗家，不管是我们去做客、吃酒做外婆舅娘、或者过年的时候，都需换上我们苗家的苗裙。</p>
           <p class="svc-text" data-c="svc.t2">前些年随随便便买一套新裙子，即便只穿一次也愿意花钱买。但现在赚钱一年比一年难，花六七百块去买一套新的，结果有的就只穿一两次就挂进衣柜，最后吃灰都是烧掉的，现在再让我们买一套新确实有一点舍不得了。</p>
           <p class="svc-text" data-c="svc.t3">但是人家去做一次客，换一套不一样的款式的时候，自己来来回回就是那两套，心里也不好受。我们也想像人家一样，去做一次客就可以换一套不一样的，或者大家穿一样的，你是不是也这样想过？</p>
@@ -928,7 +937,7 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
         <div class="svc-img"><img data-ci="care" src="assets/face-care.jpg" alt="美容院面部清洁护理" width="2507" height="1672" loading="lazy"></div>
         <div>
           <span class="svc-no">02</span>
-          <h3 class="svc-title" data-c="svc.title2">面部清洁</h3>
+          <div class="svc-head"><h3 class="svc-title" data-c="svc.title2">面部清洁</h3><span class="svc-price"><b data-c="svc.price2">¥29.90</b><em>共享股东 <i data-c="svc.sh2">免费</i></em></span></div>
           <p class="svc-text" data-c="svc.t4">在我们偏远山区的女性，大多数都是在家带娃、在家做农活或者去工地干苦工。天天被太阳晒，回到家还要做饭给家里人吃，常年油烟熏在脸上，面部垃圾越积越多。</p>
           <p class="svc-text" data-c="svc.t5">长期的不得去清洁，就容易会出现黑点啊、色斑啊之类的，不管买多贵的护肤品皮肤都吸收不了，花了不少冤枉钱。你是否也有过这样的经历？</p>
         </div>
@@ -938,7 +947,7 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
         <div class="svc-img"><img data-ci="repair" src="assets/face-repair.jpg" alt="面部修复护理中" width="2508" height="1672" loading="lazy"></div>
         <div>
           <span class="svc-no">03</span>
-          <h3 class="svc-title" data-c="svc.title3">面部修复</h3>
+          <div class="svc-head"><h3 class="svc-title" data-c="svc.title3">面部修复</h3><span class="svc-price"><b data-c="svc.price3">¥98.00</b><em>共享股东 <i data-c="svc.sh3">¥68.00</i></em></span></div>
           <p class="svc-text" data-c="svc.t6">修护精华配合手法导入，针对干燥、泛红、粗糙的肤况，约 40 分钟。方案按肤质当面定，不做医疗承诺。</p>
         </div>
       </article>
@@ -947,7 +956,7 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
         <div class="svc-img"><img data-ci="shape" src="assets/body-shaping.jpg" alt="美容师为顾客做胯部塑形护理" width="1600" height="814" loading="lazy"></div>
         <div>
           <span class="svc-no">04</span>
-          <h3 class="svc-title" data-c="svc.title4">胯部塑形</h3>
+          <div class="svc-head"><h3 class="svc-title" data-c="svc.title4">胯部塑形</h3><span class="svc-price"><b data-c="svc.price4">¥599.00</b><em>共享股东 <i data-c="svc.sh4">¥399.00</i></em></span></div>
           <p class="svc-text" data-c="svc.t7">很多姐妹可能不一定知道，女性生育之后骨盆几乎都有不同程度变形和闭合不好，所以导致了我们盆底肌的损伤和松弛，然后就会出现妈妈臀、大象腿、小肚子突出、腹股沟瘀堵形成脂肪堆积，严重一点的甚至出现漏尿或者子宫脱垂的情况。很多人因为不重视，到老了就会造成更加严重的骨盆变形。</p>
           <p class="svc-text" data-c="svc.t8">也有的人想去修复嘛，去养生馆或者美容院修复一次，就需要花一两千块钱，又舍不得。</p>
           <p class="svc-text" data-c="svc.t9">你知道为什么有好多人，用了不少的减肥产品，但是都没有很好效果吗？其中一个原因就是骨盆闭合不好、腹股沟瘀堵造成的问题。</p>
@@ -957,55 +966,13 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
   </div>
 </section>
 
-<!-- ===== 价目 ===== -->
-<section class="section price" id="price">
+<!-- ===== 门店动态 ===== -->
+<section class="section price" id="live">
   <div class="wrap">
-    <div class="section-head">
-      <div>
-        <span class="eyebrow">PRICE</span>
-        <h2 class="h2" style="margin-top:14px">明码价目</h2>
-      </div>
-      <p class="lead" data-c="price.lead">普通价与共享股东价都公开。价格以到店当日公示为准，不含产品另购。</p>
-    </div>
-
-    <table class="price-table">
-      <colgroup>
-        <col style="width:30%"><col style="width:34%"><col style="width:18%"><col style="width:18%">
-      </colgroup>
-      <thead>
-        <tr><th>项目</th><th>说明</th><th>普通价</th><th>共享股东价</th></tr>
-      </thead>
-      <tbody data-c="price.rows">
-        <tr>
-          <td class="name">苗衣出租<small>按天计</small></td>
-          <td>盛装 / 便装，含基础配饰，押金另计</td>
-          <td>¥29.90/天</td>
-          <td>¥19.90/天</td>
-        </tr>
-        <tr>
-          <td class="name">面部清洁<small>约 20 分钟</small></td>
-          <td>洁面 + 深层清洁 + 基础养护</td>
-          <td>¥29.90</td>
-          <td>免费</td>
-        </tr>
-        <tr>
-          <td class="name">面部修复<small>约 40 分钟</small></td>
-          <td>修护护理，按肤质到店调整</td>
-          <td>¥98.00</td>
-          <td>¥68.00</td>
-        </tr>
-        <tr>
-          <td class="name">胯部塑形<small>约 30 分钟</small></td>
-          <td>体态评估 + 舒缓护理，方案到店定</td>
-          <td>¥599.00</td>
-          <td>¥399.00</td>
-        </tr>
-      </tbody>
-    </table>
     <div class="live-sub">
       <h3 class="sub-h">门店动态</h3>
       <div class="deals-box"><div class="deals-track" id="dealsTrack"></div></div>
-      <p class="price-note price-note--inbox" data-c="price.note">说明：以上为门店现行价目，如遇调整以到店当日公示为准；共享股东价仅限已完成登记的共享股东本人使用，不得转借。</p>
+      <p class="price-note price-note--inbox" data-c="store.dealnote">说明：以上为门店现行价目，如遇调整以到店当日公示为准；共享股东价仅限已完成登记的共享股东本人使用，不得转借。</p>
     </div>
   </div>
 </section>
@@ -1169,8 +1136,7 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
       </div>
       <div class="foot-links">
         <a href="#services">服务</a>
-        <a href="#price">价目</a>
-        <a href="#holder">共享股东</a>
+          <a href="#holder">共享股东</a>
         <a href="#store">门店</a>
       </div>
     </div>
