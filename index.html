@@ -4774,6 +4774,13 @@ var SITE_DEF={
   "svc.price3": "¥98.00", "svc.sh3": "¥68.00",
   "svc.price4": "¥599.00", "svc.sh4": "¥399.00",
   "store.dealnote": "说明：以上为门店现行价目，如遇调整以到店当日公示为准；共享股东价仅限已完成登记的共享股东本人使用，不得转借。",
+  "promo.on": "0",
+  "promo.title": "活动有奖 · 赶紧行动",
+  "promo.l1": "消费或充值满：5000 元",
+  "promo.l2": "送 10000 元",
+  "promo.l3": "返 5000 元现金",
+  "promo.l4": "抽 10000 元摩托车（20 台）",
+  "promo.note": "此次活动只限门店共享股东",
  "holder.title": "共享股东|零投资加入",
  "holder.d1": "我发现很多在家的人想赚到钱，其实比想象中难太多了。孩子读书需要接送，老人需要照顾，丢下孩子在家跟老人，又怕小孩以后不听话；去进厂或者去工地干苦工嘛，又苦又累又不得钱。",
  "holder.d2": "想找一个把项目做，其他平台总部大多都在大城市，太远也去不了；而且大部分平台都是需要入门费，需要自己掏钱来囤货，风险太大，卖不出去自己又用不完，最后全部砸自己手里。",
@@ -4866,6 +4873,13 @@ var SITE_FIELDS=[
 {g:"门店",k:"store.hours",l:"营业时间"},
 {g:"门店",k:"store.book",l:"预约方式"},
 {g:"门店",k:"store.dealnote",l:"门店动态下方说明"},
+{g:"活动弹窗（首页）",k:"promo.on",l:"活动开关"},
+{g:"活动弹窗（首页）",k:"promo.title",l:"标题（大字）"},
+{g:"活动弹窗（首页）",k:"promo.l1",l:"第1行"},
+{g:"活动弹窗（首页）",k:"promo.l2",l:"第2行（金色大字）"},
+{g:"活动弹窗（首页）",k:"promo.l3",l:"第3行（金色大字）"},
+{g:"活动弹窗（首页）",k:"promo.l4",l:"第4行（金色大字）"},
+{g:"活动弹窗（首页）",k:"promo.note",l:"底部小字说明"},
 {g:"页脚",k:"foot.motto",l:"页脚标语"},
 {g:"页脚",k:"foot.copy",l:"版权行"},
 {g:"页脚",k:"foot.icp",l:"备案行"},
@@ -4947,6 +4961,14 @@ function renderSiteForm(force){
   var buf="",last="";
   SITE_FIELDS.forEach(function(f){
     if(f.g!==last){buf+='<div style="grid-column:1/-1;margin:20px 0 8px;font-weight:700;color:#0f766e;font-size:13px;border-left:3px solid #0f766e;padding-left:8px">'+siteEsc(f.g)+'</div>';last=f.g;}
+    if(f.k==="promo.on"){
+      var onv=String(cur[f.k]||"0")==="1";
+      buf+='<div class="form-item full" style="margin-bottom:10px"><label style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span>'+siteEsc(f.l)+'</span><span style="font-weight:400;color:#94a3b8;font-size:11px">promo.on</span></label>'
+        +'<select id="'+siteId(f.k)+'" style="width:100%;font-size:14px;padding:10px;border:1px solid #d0d7de;border-radius:8px;font-family:inherit;background:#fff">'
+        +'<option value="0"'+(onv?"":" selected")+'>关闭（官网不弹）</option>'
+        +'<option value="1"'+(onv?" selected":"")+'>开启（打开官网就弹）</option></select></div>';
+      return;
+    }
     var v=cur[f.k]==null?"":String(cur[f.k]);if(v==="[[SITE_EMPTY]]")v="";
     var dft=String(SITE_DEF[f.k]||"");var long=(dft.length>36||v.length>36||dft.indexOf("\n")>=0||v.indexOf("\n")>=0);
     buf+='<div class="form-item full" style="margin-bottom:10px">'
