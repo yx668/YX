@@ -160,15 +160,15 @@ tr:hover td{background:#fafbfc}
 /* 模态框 */
 .mask{position:fixed;inset:0;background:rgba(17,24,39,.45);display:none;align-items:flex-start;justify-content:center;z-index:100;padding:60px 20px;overflow-y:auto}
 .mask.show{display:flex}
-.modal{background:#fff;border-radius:14px;box-shadow:var(--shadow-lg);width:100%;max-width:520px;animation:pop .16s ease}
+.modal{background:#fff;border-radius:14px;box-shadow:var(--shadow-lg);width:100%;max-width:520px;animation:pop .16s ease;display:flex;flex-direction:column}
 @keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
 .modal.wide{max-width:640px}
 .modal-head{display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--border)}
 .modal-head h3{font-size:16px;font-weight:600}
 .modal-x{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--text-2)}
 .modal-x:hover{background:#f3f4f6}
-.modal-body{padding:20px 22px;max-height:65vh;overflow-y:auto}
-.modal-foot{padding:14px 22px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px}
+.modal-body{padding:20px 22px;max-height:65vh;overflow-y:auto;flex:1 1 auto}
+.modal-foot{padding:14px 22px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;flex-shrink:0}
 
 /* 表单 */
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
@@ -737,12 +737,10 @@ tr:hover td{background:#fafbfc}
           <div class="section-head"><div><h2>账号与权限</h2><div class="desc">管理已注册账号的权限（仅管理员可见）</div></div></div>
           <div class="section-body" style="border-bottom:1px solid var(--border);padding:16px">
             <div class="form-grid">
-              <div class="form-item"><label>收银员账号（邮箱）</label><input id="cashierEmail" placeholder="如 cashier1@yinxiu.com" autocomplete="off"></div>
-              <div class="form-item"><label>初始密码（至少 6 位）</label><input id="cashierPass" type="password" autocomplete="new-password"></div>
-              <div class="form-item"><label>确认密码</label><input id="cashierPass2" type="password" autocomplete="new-password"></div>
-              <div class="form-item" style="align-self:end"><button class="btn btn-primary" type="button" onclick="addCashierAccount()">＋ 添加收银员账号</button></div>
+              <div class="form-item"><label>姓名</label><input id="cashierName" placeholder="收银员姓名" autocomplete="off"></div><div class="form-item"><label>手机号（登录账号）</label><input id="cashierPhone" placeholder="11 位手机号" autocomplete="off"></div>
+              <div class="form-item" style="align-self:end"><button class="btn btn-primary" type="button" onclick="addCashierAccount()">生成开通指引</button></div>
             </div>
-            <div class="hint" style="margin-top:8px;line-height:1.7">添加后该账号即可用邮箱 + 密码登录后台，仅开放收银相关菜单与按钮；角色如需调整，在下方列表操作。</div>
+            <div class="hint" style="margin-top:8px;line-height:1.7">收银员账号需在 Supabase 后台 Authentication → Users 添加：邮箱填 <b>cashier.手机号@staff.yxzs.local</b>，勾选 Auto Confirm（自动确认），不要发确认邮件；添加后回到本页刷新并补录档案。</div>
           </div>
           <div class="section-body no-pad" id="userAdminList"></div>
         </div>
@@ -858,6 +856,35 @@ tr:hover td{background:#fafbfc}
       <div id="spErr" style="margin-top:8px;color:var(--danger);font-size:13px;display:none"></div>
     </div>
     <div class="modal-foot"><button class="btn btn-ghost" type="button" onclick="closeModal('sharePwdMask')">取消</button><button class="btn btn-primary" type="button" onclick="saveSharePwd()">确认修改</button></div>
+  </div>
+</div>
+
+<!-- 模态框：管理员编辑员工 / 重置密码 -->
+<div class="mask" id="staffEditMask">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-head"><h3>✏️ 编辑员工账号</h3><button class="modal-x" type="button" onclick="closeModal('staffEditMask')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-item"><label>姓名</label><input id="seName" placeholder="员工姓名" autocomplete="off"></div>
+      <div class="form-item"><label>手机号（登录账号）</label><input id="sePhone" type="tel" placeholder="11 位手机号" autocomplete="off"></div>
+      <div class="form-item"><label>新密码（留空则不修改密码）</label><input id="seNewPwd" type="password" autocomplete="new-password" placeholder="至少 6 位，留空不改"></div>
+      <div class="form-item"><label>确认新密码</label><input id="seNewPwd2" type="password" autocomplete="new-password" placeholder="再次输入新密码"></div>
+      <div id="seErr" style="margin-top:8px;color:var(--danger);font-size:13px;display:none"></div>
+    </div>
+    <div class="modal-foot"><button class="btn btn-ghost" type="button" onclick="closeModal('staffEditMask')">取消</button><button class="btn btn-primary" type="button" onclick="saveStaffEdit()">保存</button></div>
+  </div>
+</div>
+
+<!-- 模态框：本人修改密码（管理员/收银员） -->
+<div class="mask" id="staffPwdMask">
+  <div class="modal" style="max-width:430px">
+    <div class="modal-head"><h3>🔑 修改我的密码</h3><button class="modal-x" type="button" onclick="closeModal('staffPwdMask')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-item"><label>旧密码 <span class="req">*</span></label><input id="spwOldPwd" type="password" autocomplete="current-password" placeholder="当前登录密码"></div>
+      <div class="form-item"><label>新密码 <span class="req">*</span></label><input id="spwNewPwd" type="password" autocomplete="new-password" placeholder="至少 6 位"></div>
+      <div class="form-item"><label>确认新密码 <span class="req">*</span></label><input id="spwNewPwd2" type="password" autocomplete="new-password" placeholder="再次输入新密码"></div>
+      <div id="spwErr" style="margin-top:8px;color:var(--danger);font-size:13px;display:none"></div>
+    </div>
+    <div class="modal-foot"><button class="btn btn-ghost" type="button" onclick="closeModal('staffPwdMask')">取消</button><button class="btn btn-primary" type="button" onclick="saveStaffPwd()">确认修改</button></div>
   </div>
 </div>
 
@@ -1068,7 +1095,7 @@ tr:hover td{background:#fafbfc}
       </div>
       <div id="lgAdminBox" style="display:none">
         <div class="login-tip" id="loginTip"></div>
-        <div class="form-item" style="margin-top:14px"><label>邮箱</label><input id="lgEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
+        <div class="form-item" style="margin-top:14px"><label>手机号 / 邮箱</label><input id="lgEmail" type="text" autocomplete="username" placeholder="手机号或邮箱"></div>
         <div class="form-item" style="margin-top:10px"><label>密码</label><input id="lgPass" type="password" autocomplete="current-password" placeholder="至少 6 位"></div>
         <div class="form-item" style="margin-top:10px;display:none" id="lgPass2Wrap"><label>确认密码</label><input id="lgPass2" type="password" autocomplete="new-password" placeholder="再次输入密码"></div>
         <div id="lgErr" style="margin-top:10px;color:var(--danger);font-size:13px;display:none"></div>
@@ -4193,7 +4220,7 @@ function pushAll(){
     var custSet={};DB.customers.forEach(function(c){if(!c||!c.id)return;if(c.name&&String(c.name).indexOf("__DEL__")===0)return;if(isDeletedLocal("customers",c.id))return;custSet[c.id]=1;});
     var apptRows=DB.appointments.filter(function(a){return !isDeletedLocal("appointments",a.id)&&!cloudRowNewer("appointments",a);}).map(function(a){
       var x=apptToCloudRow(a,now);
-      if(x.member_id&&!memSet[x.member_id])x.member_id=null;
+      if(x.memberId&&!memSet[x.memberId])x.memberId=null;
       // 客户已在本地删除/云端不存在 → 清空外键，避免整批同步被 appointments_customer_id_fkey 卡死
       if(x.customer_id&&!custSet[x.customer_id])x.customer_id=null;
       return x;
@@ -4251,7 +4278,7 @@ function pushAll(){
         .map(function(a){var x=apptToCloudRow(a,now);
           if(x.memberId&&!isValidUUID(x.memberId))x.memberId=null;
           else if(x.memberId&&cloudSelectedMemIds.length&&cloudSelectedMemIds.indexOf(x.memberId)<0)x.memberId=null;
-          if(x.customerId&&(!isValidUUID(x.customerId)||(cloudSelectedCustIds.length&&cloudSelectedCustIds.indexOf(x.customerId)<0)))x.customerId=null;
+          if(x.customer_id&&(!isValidUUID(x.customer_id)||(cloudSelectedCustIds.length&&cloudSelectedCustIds.indexOf(x.customer_id)<0)))x.customer_id=null;
           return x;});
       if(fresh.length){
         jobs.push(cloudUpsert("appointments",fresh).then(function(){
@@ -4260,10 +4287,10 @@ function pushAll(){
           /* 外键类失败兜底：剥掉成员/客户外键再插一次，保证预约本身能进云端 */
           var msg=String(e&&e.message||"");
           if(msg.indexOf("foreign key")<0)throw e;
-          var relaxed=fresh.map(function(a){var y={};for(var k in a)y[k]=a[k];y.memberId=null;y.customerId=null;return y;});
+          var relaxed=fresh.map(function(a){var y={};for(var k in a)y[k]=a[k];y.memberId=null;y.customer_id=null;return y;});
           return cloudUpsert("appointments",relaxed).then(function(){
             relaxed.forEach(function(a){if(cloudSelectedApptIds.indexOf(a.id)<0)cloudSelectedApptIds.push(a.id);});
-            fresh.forEach(function(a){a.memberId=null;a.customerId=null;});
+            fresh.forEach(function(a){a.memberId=null;a.customer_id=null;});
           });
         }));
       }
@@ -6048,7 +6075,8 @@ function renderAuthUI(){
   box.innerHTML='<span class="acct-chip '+(myRole==="admin"?"admin":"user")+'" style="color:'+(myRole==="admin"?"var(--ok)":"var(--primary)")+'">'+(myRole==="admin"?"管理员":"普通用户")+"</span>"+
     '<div style="margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">'+
     '<span style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(sess.user.email||"")+"</span>"+
-    '<button class="btn btn-ghost btn-xs" type="button" onclick="doLogout()">退出</button></div>';
+    '<button class="btn btn-ghost btn-xs" type="button" onclick="doLogout()">退出</button></div>'+
+    '<button class="btn btn-ghost btn-xs" type="button" style="width:100%;margin-top:8px" onclick="openStaffPwdModal()">🔑 修改密码</button>';
   }
 }
 function doShareLogout(){
@@ -6075,7 +6103,7 @@ function renderLoginUI(){
   $("lgSubmitBtn").textContent=loginMode==="signin"?"登录":"注册";
   $("lgErr").style.display="none";
   $("loginTip").innerHTML=loginMode==="signin"?
-    "输入云端注册的邮箱与密码登录。多台设备使用同一个账号即可同步同一份数据。" :
+    "输入手机号或邮箱与密码登录。多台设备使用同一个账号即可同步同一份数据。" :
     "<b>第一个注册的账号自动成为管理员</b>（可管理成员、项目、营业时段与数据备份）；之后注册的账号为普通用户（仅可查看与新建预约）。";
   // 云模式未登录（锁定状态）：在登录弹窗内提供「清除云端配置」逃生入口，避免配置错误导致死锁无法自救
   var esc=$("lgEscape");
@@ -6094,33 +6122,27 @@ function doEscapeCloudCfg(){
 function toggleLoginMode(){loginMode=loginMode==="signin"?"signup":"signin";renderLoginUI();}
 function showLgErr(msg){var el=$("lgErr");el.textContent=msg;el.style.display="";}
 function submitLogin(){
-  var email=($("lgEmail").value||"").trim(),p1=$("lgPass").value||"",p2=$("lgPass2").value||"";
+  var account=($("lgEmail").value||"").trim(),p1=$("lgPass").value||"",p2=$("lgPass2").value||"";
   if(!(cloudCfg&&cloudCfg.url&&cloudCfg.anonKey)){showLgErr("未配置云端：请先在「备份与恢复 → 云端多设备同步」扫码或手动填入云端地址与密钥，再登录");return;}
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){showLgErr("请输入有效邮箱");return;}
+  var isPhone=/^1[0-9]{10}$/.test(account);
+  if(!isPhone&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(account)){showLgErr("请输入手机号或邮箱");return;}
   if(p1.length<6){showLgErr("密码至少 6 位");return;}
   if(loginMode==="signup"&&p1!==p2){showLgErr("两次输入的密码不一致");return;}
+  var loginId=isPhone?("cashier."+account+"@staff.yxzs.local"):account;
   $("lgSubmitBtn").disabled=true;
-  var p=loginMode==="signup"?cloudSignUp(email,p1):cloudSignIn(email,p1);
+  var p=loginMode==="signup"?cloudSignUp(loginId,p1):cloudSignIn(loginId,p1);
   p.then(function(r){
     $("lgSubmitBtn").disabled=false;
     if(!r.ok||!r.json||!r.json.access_token){
-      if(loginMode==="signup"&&errMsg(r).toLowerCase().indexOf("already registered")>=0){
-        showLgErr("该邮箱已注册，请直接登录");
-      }else if(loginMode==="signup"&&errMsg(r).toLowerCase().indexOf("email")>=0&&errMsg(r).toLowerCase().indexOf("confirm")>=0){
-        showLgErr("注册成功，但需要先去邮箱点击确认链接（或按指南在 Supabase 关闭邮箱确认后重试）");
-      }else{
-        showLgErr(errMsg(r)||"登录失败，请检查邮箱与密码");
-      }
+      if(loginMode==="signup"&&errMsg(r).toLowerCase().indexOf("already registered")>=0){showLgErr("该账号已注册，请直接登录");}
+      else if(loginMode==="signup"&&errMsg(r).toLowerCase().indexOf("email")>=0&&errMsg(r).toLowerCase().indexOf("confirm")>=0){showLgErr("注册成功，但需要先去邮箱点击确认链接（或按指南在 Supabase 关闭邮箱确认后重试）");}
+      else{showLgErr(errMsg(r)||"登录失败，请检查手机号/邮箱与密码");}
       return;
     }
-    var u=r.json.user||{id:r.json.local_id||r.json.id||"",email:email};
-    saveSess2({access_token:r.json.access_token,refresh_token:r.json.refresh_token,
-      expires_at:Date.now()+(r.json.expires_in||3600)*1000,user:u});
+    var u=r.json.user||{id:r.json.local_id||r.json.id||"",email:account};
+    saveSess2({access_token:r.json.access_token,refresh_token:r.json.refresh_token,expires_at:Date.now()+(r.json.expires_in||3600)*1000,user:u});
     afterLogin();
-  }).catch(function(e){
-    $("lgSubmitBtn").disabled=false;
-    showLgErr("网络错误："+(e&&e.message?e.message:e));
-  });
+  }).catch(function(e){$("lgSubmitBtn").disabled=false;showLgErr("网络错误："+(e&&e.message?e.message:e));});
 }
 function afterLogin(){
   closeModal("loginMask");
@@ -6284,24 +6306,35 @@ function renderUserAdmin(){
   if(!cloudMode||!isAdmin()){qs.style.display="none";return;}
   qs.style.display="";
   var list=$("userAdminList");
-  list.innerHTML='<div class="hint" style="padding:16px">加载中…</div>';
+  list.innerHTML="<div class='hint' style='padding:16px'>加载中…</div>";
   cloudSelect("profiles?select=*&order=phone").then(function(rows){
-    if(!rows||!rows.length){
-      list.innerHTML='<div class="hint" style="padding:16px">暂无已注册账号（第一个注册的账号自动成为管理员）</div>';
-      return;
-    }
+    staffRowsCache=rows||[];
+    if(!rows||!rows.length){list.innerHTML="<div class='hint' style='padding:16px'>暂无已注册账号（第一个注册的账号自动成为管理员）</div>";return;}
     var html="<table><tr><th>账号</th><th>角色</th><th style='text-align:right'>操作</th></tr>";
     rows.forEach(function(p){
       var isSelf=sess&&p.user_id===sess.user.id;
-      html+="<tr><td>"+esc(p.name||p.phone||p.user_id)+(isSelf?'<span class="hint" style="margin-left:6px">（本人）</span>':"")+"</td>"+
-        '<td><span class="acct-chip '+(p.role==="admin"?"admin":(p.role==="cashier"?"cashier":"user"))+'">'+(p.role==="admin"?"管理员":(p.role==="cashier"?"收银员":"普通用户"))+"</span></td>"+
-        "<td style='text-align:right'>"+
-        (p.role==="admin"?"":('<button class="btn btn-ghost btn-xs" type="button" onclick="setUserRole(\''+esc(p.user_id)+'\',\'admin\')">设为管理员</button>'))+(p.role==="cashier"?"":('<button class="btn btn-ghost btn-xs" type="button" onclick="setUserRole(\''+esc(p.user_id)+'\',\'cashier\')">设为收银员</button>'))+
-        (p.role==="admin"&&!isSelf?(' <button class="btn btn-ghost-danger btn-xs" type="button" onclick="setUserRole(\''+esc(p.user_id)+'\',\'user\')">取消权限</button>'):"")+(p.role==="cashier"&&!isSelf?(' <button class="btn btn-ghost-danger btn-xs" type="button" onclick="setUserRole(\''+esc(p.user_id)+'\',\'user\')">取消收银员</button>'):"")+
-        "</td></tr>";
+      var uid=esc(p.user_id);
+      var roleChip=p.role==="admin"?"admin":(p.role==="cashier"?"cashier":"user");
+      var roleText=p.role==="admin"?"管理员":(p.role==="cashier"?"收银员":"普通用户");
+      var ops="";
+      if(p.role!=="admin"){ops+="<button class='btn btn-ghost btn-xs' data-act='role' data-role='admin'>设为管理员</button>";}
+      if(p.role!=="cashier"){ops+="<button class='btn btn-ghost btn-xs' data-act='role' data-role='cashier'>设为收银员</button>";}
+      if(p.role==="admin"&&!isSelf){ops+="<button class='btn btn-ghost-danger btn-xs' data-act='role' data-role='user'>取消权限</button>";}
+      if(p.role==="cashier"&&!isSelf){ops+="<button class='btn btn-ghost-danger btn-xs' data-act='role' data-role='user'>取消收银员</button>";}
+      if(p.role==="cashier"&&!isSelf){ops+=" <button class='btn btn-ghost btn-xs' data-act='edit'>编辑</button> <button class='btn btn-ghost btn-xs' data-act='reset'>重置密码</button> <button class='btn btn-ghost-danger btn-xs' data-act='del'>删除</button>";}
+      html+="<tr data-uid='"+uid+"' data-role='"+p.role+"'><td>"+esc(p.name||p.phone||p.user_id)+(isSelf?"<span class='hint' style='margin-left:6px'>（本人）</span>":"")+"</td><td><span class='acct-chip "+roleChip+"'>"+roleText+"</span></td><td style='text-align:right'>"+ops+"</td></tr>";
     });
     list.innerHTML=html+"</table>";
-  }).catch(function(e){list.innerHTML='<div class="hint" style="padding:16px;color:var(--danger)">加载失败：'+esc(e.message)+"</div>";});
+    list.querySelectorAll("button[data-act]").forEach(function(btn){
+      btn.addEventListener("click",function(){
+        var tr=btn.closest("tr");var uid=tr.getAttribute("data-uid");var act=btn.getAttribute("data-act");
+        if(act==="role"){setUserRole(uid,btn.getAttribute("data-role"));}
+        else if(act==="edit"){openStaffEdit(uid);}
+        else if(act==="reset"){openStaffResetPwd(uid);}
+        else if(act==="del"){deleteStaff(uid);}
+      });
+    });
+  }).catch(function(e){list.innerHTML="<div class='hint' style='padding:16px;color:var(--danger)'>加载失败："+esc(e.message)+"</div>";});
 }
 function setUserRole(uid,role){
   cloudUpsert("profiles",[{user_id:uid,role:role}],"user_id").then(function(){
@@ -6311,31 +6344,85 @@ function setUserRole(uid,role){
   }).catch(function(e){toast("操作失败："+(e&&e.message?e.message:e),"err");});
 }
 
+/* ===== 员工账号：编辑 / 重置密码 / 删除 / 本人改密 ===== */
+var staffRowsCache=[];
+var seUid="";
+function staffFindRow(uid){for(var i=0;i<staffRowsCache.length;i++){if(staffRowsCache[i].user_id===uid)return staffRowsCache[i];}return null;}
+function staffErr(el,msg){$(el).textContent=msg;$(el).style.display="";}
+function openStaffEdit(uid){
+  if(!isAdmin()){toast("仅管理员可操作","err");return;}
+  var r=staffFindRow(uid);seUid=uid;
+  $("seName").value=r?(r.name||""):"";
+  $("sePhone").value=r?(r.phone||""):"";
+  $("seNewPwd").value="";$("seNewPwd2").value="";
+  $("seErr").style.display="none";
+  showModal("staffEditMask");
+}
+function openStaffResetPwd(uid){openStaffEdit(uid);}
+function saveStaffEdit(){
+  if(!isAdmin()){toast("仅管理员可操作","err");return;}
+  var name=($("seName").value||"").trim();
+  var phone=($("sePhone").value||"").trim();
+  var p1=$("seNewPwd").value||"",p2=$("seNewPwd2").value||"";
+  if(!name){staffErr("seErr","请输入姓名");return;}
+  if(!/^1[0-9]{10}$/.test(phone)){staffErr("seErr","请输入正确的 11 位手机号");return;}
+  var changePwd=p1.length>0;
+  if(changePwd){if(p1.length<6){staffErr("seErr","新密码至少 6 位");return;}if(p1!==p2){staffErr("seErr","两次输入的密码不一致");return;}}
+  sFetch("/rest/v1/rpc/admin_update_staff",{method:"POST",body:{p_uid:seUid,p_name:name,p_phone:phone}})
+    .then(function(r){if(!r.ok||!r.json||!r.json.ok)throw new Error(errMsg(r)||"保存资料失败");if(!changePwd)return null;
+      return sFetch("/rest/v1/rpc/admin_reset_staff_pwd",{method:"POST",body:{p_uid:seUid,p_new_pwd:p1}})
+        .then(function(r2){if(!r2.ok||!r2.json||!r2.json.ok)throw new Error(errMsg(r2)||"重置密码失败");});})
+    .then(function(){toast("员工账号已保存","ok");addLog("编辑员工",seUid,"姓名："+name+"，手机："+phone+(changePwd?"，已重置密码":""));closeModal("staffEditMask");renderUserAdmin();})
+    .catch(function(e){staffErr("seErr",e&&e.message?e.message:"操作失败");});
+}
+function deleteStaff(uid){
+  if(!isAdmin()){toast("仅管理员可操作","err");return;}
+  var r=staffFindRow(uid);var nm=r?(r.name||r.phone||uid):uid;
+  if(!confirm("确定删除员工「"+nm+"」？删除后该账号不能再登录，此操作不可恢复。"))return;
+  sFetch("/rest/v1/rpc/admin_delete_staff",{method:"POST",body:{p_uid:uid}})
+    .then(function(r){if(!r.ok||!r.json||!r.json.ok)throw new Error(errMsg(r)||"删除失败");})
+    .then(function(){toast("已删除："+nm,"ok");addLog("删除员工",uid,"姓名："+nm);renderUserAdmin();})
+    .catch(function(e){toast("删除失败："+(e&&e.message?e.message:e),"err");});
+}
+function staffLoginEmail(){var em=(sess.user&&sess.user.email)||"";if(em&&em.indexOf("@")>=0)return em;if(/^1[0-9]{10}$/.test(em))return "cashier."+em+"@staff.yxzs.local";return em;}
+function openStaffPwdModal(){
+  if(!cloudMode||!sess){toast("请先登录","err");return;}
+  $("spwOldPwd").value="";$("spwNewPwd").value="";$("spwNewPwd2").value="";
+  $("spwErr").style.display="none";
+  showModal("staffPwdMask");
+}
+function saveStaffPwd(){
+  var oldP=$("spwOldPwd").value||"";
+  var n1=$("spwNewPwd").value||"",n2=$("spwNewPwd2").value||"";
+  if(n1.length<6){staffErr("spwErr","新密码至少 6 位");return;}
+  if(n1!==n2){staffErr("spwErr","两次输入的新密码不一致");return;}
+  var loginId=staffLoginEmail();
+  cloudSignIn(loginId,oldP).then(function(r){if(!r.ok||!r.json||!r.json.access_token)throw new Error("旧密码不正确");
+    return sFetch("/auth/v1/user",{method:"PUT",body:{password:n1}});})
+    .then(function(r){if(!r.ok)throw new Error(errMsg(r)||"修改密码失败");toast("密码已修改，下次登录请用新密码","ok");addLog("本人修改密码",sess.user.id,"");closeModal("staffPwdMask");})
+    .catch(function(e){staffErr("spwErr",e&&e.message?e.message:"修改失败");});
+}
+
 function addCashierAccount(){
   if(!cloudMode||!isAdmin()){toast("仅管理员可添加收银员","err");return;}
-  var email=($("cashierEmail").value||"").trim().toLowerCase();
-  var p1=$("cashierPass").value||"",p2=$("cashierPass2").value||"";
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast("请输入有效邮箱作为收银员登录账号","err");return;}
-  if(p1.length<6){toast("初始密码至少 6 位","err");return;}
-  if(p1!==p2){toast("两次输入的密码不一致","err");return;}
-  var uid="";
-  cloudSignUp(email,p1).then(function(r){
-    if(r.ok&&r.json&&r.json.user&&r.json.user.id){uid=r.json.user.id;return null;}
-    if(errMsg(r).toLowerCase().indexOf("already registered")>=0||r.status===409){
-      return cloudSignIn(email,p1).then(function(r2){
-        if(r2.ok&&r2.json&&r2.json.user&&r2.json.user.id){uid=r2.json.user.id;return null;}
-        throw new Error("该邮箱已注册且密码不匹配，请用正确密码登录后再由管理员改为收银员");
-      });
-    }
-    throw new Error(errMsg(r)||"账号注册失败");
-  }).then(function(){
-    return cloudUpsert("profiles",[{user_id:uid,name:email,role:"cashier"}],"user_id");
-  }).then(function(){
-    $("cashierEmail").value="";$("cashierPass").value="";$("cashierPass2").value="";
-    toast("收银员账号已添加："+email,"ok");
-    addLog("添加收银员",email,"角色 cashier");
-    renderUserAdmin();
-  }).catch(function(e){toast("添加失败："+(e&&e.message?e.message:e),"err");});
+  var name=($("cashierName").value||"").trim();
+  var phone=($("cashierPhone").value||"").trim();
+  if(!name){toast("请输入收银员姓名","err");return;}
+  if(!/^1[0-9]{10}$/.test(phone)){toast("请输入正确的 11 位手机号","err");return;}
+  var email="cashier."+phone+"@staff.yxzs.local";
+  var msg=[
+    "按下面步骤在 Supabase 后台开通（前端不能直接建号）：",
+    "",
+    "1. 打开 Supabase 项目 → Authentication → Users → Add user",
+    "2. 邮箱填："+email,
+    "3. 密码自设（至少 6 位），勾选 Auto Confirm User，不要发确认邮件",
+    "4. 保存后回到本页刷新，再补录员工档案",
+    "",
+    "姓名："+name+"　手机号："+phone
+  ].join("\n");
+  alert(msg);
+  $("cashierName").value="";$("cashierPhone").value="";
+  addLog("生成开通指引",phone,"姓名："+name+"，邮箱："+email);
 }
 function fillFilterSelects(){
   var opts='<option value="">全部成员</option>';
