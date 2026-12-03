@@ -518,7 +518,7 @@ tr:hover td{background:#fafbfc}
                 <option value="wechat">微信</option>
                 <option value="alipay">支付宝</option>
                 <option value="card">银行卡</option>
-                <option value="wallet">钱包余额（先扣赠送）</option>
+                <option value="wallet">钱包余额（先扣钱包，再扣赠送）</option>
                 <option value="other">其他</option>
               </select>
             </div>
@@ -835,11 +835,11 @@ tr:hover td{background:#fafbfc}
     <div class="modal-head"><h3 id="withdrawTitle">佣金提现</h3><button class="modal-x" type="button" onclick="closeModal('withdrawMask')">✕</button></div>
     <div class="modal-body">
       <div id="withdrawInfo" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px"></div>
-      <div class="hint" style="margin-bottom:8px;line-height:1.7">输入本次给该共享股东办理提现的金额（元），确认后「已提现」与「待提现」自动更新。</div>
+      <div class="hint" style="margin-bottom:8px;line-height:1.7">输入本次给该共享股东办理提现的金额（元），确认后「已提现」与「待提现」自动更新。<br>也可以把佣金<b>转入该股东的「我的钱包」</b>（转进去后可用于消费，也可再从钱包提现）。</div>
       <div class="form-item"><label>本次提现金额（元）</label><input id="withdrawAmount" type="number" min="0" step="0.01" placeholder="0.00"></div>
       <div class="form-item"><label>备注（选填）</label><input id="withdrawNote" placeholder="如：微信转账 / 现金"></div>
     </div>
-    <div class="modal-foot"><button class="btn btn-ghost" type="button" onclick="closeModal('withdrawMask')">取消</button><button class="btn btn-primary" type="button" onclick="doWithdraw()">确认提现</button></div>
+    <div class="modal-foot"><button class="btn btn-ghost" type="button" onclick="closeModal('withdrawMask')">取消</button><button class="btn btn-ghost" type="button" onclick="doCommissionToWallet()">转入我的钱包</button><button class="btn btn-primary" type="button" onclick="doWithdraw()">确认提现</button></div>
   </div>
 </div>
 
@@ -1017,23 +1017,37 @@ tr:hover td{background:#fafbfc}
         <div id="coPkgCards" style="display:flex;flex-direction:column;gap:6px"></div>
       </div>
       <div class="form-grid">
-        <div class="form-item"><label>应收金额（元）<span class="req">*</span></label><input id="coAmount" type="number" min="0" step="0.01"></div>
+        <div class="form-item"><label>应收金额（元）<span class="req">*</span></label><input id="coAmount" type="number" min="0" step="0.01" oninput="updateCoPreview()"></div>
         <div class="form-item"><label>收款方式 <span class="req">*</span></label>
-          <select id="coMethod">
+          <select id="coMethod" onchange="updateCoPreview()">
             <option value="">请选择</option>
             <option value="cash">现金</option>
             <option value="wechat">微信</option>
             <option value="alipay">支付宝</option>
             <option value="card">银行卡</option>
-            <option value="wallet">钱包余额（先扣赠送）</option>
+            <option value="wallet">钱包余额（先扣钱包，再扣赠送）</option>
             <option value="free">免费（不收钱）</option>
             <option value="other">其他</option>
           </select>
         </div>
       </div>
+      <div id="coPayPrev" style="margin-top:10px"></div>
       <div class="hint" style="margin-top:8px" id="coTip">结账后该预约将自动标记为「已完成 · 已收款」，并同步到云端</div>
     </div>
     <div class="modal-foot"><button class="btn btn-ghost" type="button" onclick="closeModal('checkoutMask')">取消</button><button class="btn btn-primary" type="button" onclick="saveCheckout()">确认收款</button></div>
+  </div>
+</div>
+
+<!-- 模态框：选择结算方式（预约结算第一步） -->
+<div class="mask" id="payModeMask">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-head"><h3>选择结算方式</h3><button class="modal-x" type="button" onclick="closePayMode()">✕</button></div>
+    <div class="modal-body">
+      <div class="co-summary" id="pmSummary"></div>
+      <div id="pmOptions" style="display:flex;flex-direction:column;gap:8px;margin-top:12px"></div>
+      <div class="hint" style="margin-top:10px;line-height:1.7">先选结算方式，再进入金额确认；确认后才会正式扣余额、记流水。</div>
+    </div>
+    <div class="modal-foot"><button class="btn btn-ghost" type="button" onclick="closePayMode()">取消</button></div>
   </div>
 </div>
 
@@ -3628,7 +3642,7 @@ function sFetch(path,opts){
   var __ctl=null,__to=null;
   try{__ctl=new AbortController();}catch(e){}
   var __opts={method:opts.method||"GET",headers:h,body:opts.body!==undefined?JSON.stringify(opts.body):undefined};
-  if(__ctl){__opts.signal=__ctl.signal;__to=setTimeout(function(){try{__ctl.abort();}catch(e){}},opts.timeout||20000);}
+  if(__ctl){__opts.signal=__ctl.signal;__to=setTimeout(function(){try{__ctl.abort();}catch(e){}},opts.timeout||45000);} // 云端峰值延迟可达 10 秒以上，20 秒超时会导致结算后偶发"同步失败"
   return fetch(cBase()+path,__opts).then(function(r){if(__to)clearTimeout(__to);return r;},function(e){if(__to)clearTimeout(__to);throw e;})
     .then(function(r){return r.text().then(function(t){var j=null;try{j=JSON.parse(t);}catch(e){}return {ok:r.ok,status:r.status,json:j};});})
     .catch(function(e){cloudConnected=false;updateCloudUI();throw e;});
@@ -3721,8 +3735,18 @@ function cloudUpsert(table,rows,conflictCol){
     if(!ok)throw new Error("请先登录");
     var url="/rest/v1/"+table+(conflictCol?("?on_conflict="+conflictCol):"");
     var normalizedRows=rows.map(function(r){return normalizeCloudRow(table,r);});
-    return sFetch(url,{method:"POST",body:normalizedRows,headers:{"Prefer":"resolution=merge-duplicates,return=minimal"}})
-      .then(function(r){if(!r.ok)throw new Error(errMsg(r)||"写入云端失败");});
+    function once(){
+      return sFetch(url,{method:"POST",body:normalizedRows,headers:{"Prefer":"resolution=merge-duplicates,return=minimal"}})
+        .then(function(r){
+          if(!r.ok){var e=new Error(errMsg(r)||"写入云端失败");e.status=r.status;throw e;}
+        });
+    }
+    // 超时/断网/5xx：自动重试一次（网络抖动导致的"同步失败"多数一次重试就过）；4xx 业务错误直接抛
+    return once().catch(function(e){
+      var st=e&&e.status;
+      if(st&&st<500)throw e;
+      return new Promise(function(res){setTimeout(res,1200);}).then(once);
+    });
   });
 }
 function cloudDeleteRows(table,ids){
@@ -4233,7 +4257,11 @@ function pushAll(){
         else if(k==="login_pwd_plain")o.login_pwd_plain=(c.login_pwd_plain===undefined||c.login_pwd_plain==null)?"":c.login_pwd_plain;
         else o[k]=(c[k]!==undefined)?c[k]:null;
       });
-      o.updated_at=now;return o;
+      o.updated_at=now;
+      // 余额必须跟着推：否则结算抵扣只改本地，云端还是老余额，股东端永远显示旧数字
+      o.own_balance=balNum(c.ownBalance);
+      o.gift_balance=balNum(c.giftBalance);
+      return o;
     });
     // 顺序：成员、客户先落库，预约再写；否则新客户/新成员的外键会让整批同步失败
     jobs.push(cloudUpsert("members",memberRows,"id").then(function(){return cloudUpsert("customers",custRows,"id");}).then(function(){return cloudUpsert("appointments",apptRows,"id");}));
@@ -4296,7 +4324,18 @@ function pushAll(){
       }
     }
     if(!jobs.length)return Promise.resolve();
-    return Promise.all(jobs).then(function(){
+    return settleAll(jobs).then(function(rs){
+      var bad=(rs||[]).filter(function(r){return !r.ok;});
+      if(bad.length){
+        /* 任一张表失败不再把整批同步作废（以前 Promise.all 会全部丢弃并只报一句"云端同步失败"）：
+           已成功的表保留；失败的自动 8 秒后重试，直到成功，期间数据始终保留在本地。 */
+        cloudConnected=false;updateCloudUI();
+        var why=(bad[0].e&&bad[0].e.message)?bad[0].e.message:String((bad[0].e&&bad[0].e)||"网络异常");
+        if(pushTimer)clearTimeout(pushTimer);
+        pushTimer=setTimeout(function(){pushAll();},8000);
+        toast("云端同步未完成（"+bad.length+" 项，数据已存本地，稍后自动重试）："+why,"err");
+        return;
+      }
       cloudConnected=true;updateCloudUI();
       try{if(isAdmin())promoPushSnapshot(curYm());}catch(e){}
       // consumptions 依赖 appointments.id 外键，必须等基础表全部成功后再串行推送
@@ -4315,8 +4354,17 @@ function pushAll(){
       }
     }).catch(function(e){
       cloudConnected=false;updateCloudUI();
+      // 最后的台账串行推送失败：同样自动重试，避免"结算完提示同步失败、云端永远少一条"
+      if(pushTimer)clearTimeout(pushTimer);
+      pushTimer=setTimeout(function(){pushAll();},8000);
       toast("云端同步失败："+(e&&e.message?e.message:e),"err");
     });
+}
+/* 并行任务「全部结束再判断」：任何一项失败不影响其他项已写入的结果 */
+function settleAll(ps){
+  return Promise.all((ps||[]).map(function(p){
+    return Promise.resolve(p).then(function(v){return {ok:true,v:v};},function(e){return {ok:false,e:e};});
+  }));
 }
 function startCloudSync(){
   if(cloudTimer)clearInterval(cloudTimer);
@@ -5358,26 +5406,36 @@ function renderShareBoard(){
   if(me.referrer&&!refName){loadShareRefName(me);refName="加载中…";}
   var _feeTotal=promoFeesTotal(me.id),_withdrawn=withdrawnTotal(me.id);
   var cs={total:_feeTotal,withdrawn:_withdrawn,pending:Math.max(0,Math.round((_feeTotal-_withdrawn)*100)/100)};
+  var wsp=withdrawnSplit(me.id);
   var fInfo=promoFeesOf(me.id,ym);
+  var _feeMonth=promoR2(Math.max(0,(+fInfo.fee||0)-monthTopupOf(me.id,ym)));
   $("shareInfo").innerHTML='<div class="member-cell"><span class="avatar" style="background:'+esc(me.color||"#d97706")+'">'+esc((me.name||"?")[0])+"</span>"+
     '<div class="info"><div class="name">'+esc(me.name)+' <span class="tag tag-warn">共享股东</span></div>'+
     '<div class="role">电话：'+(esc(me.phone)||"-")+(me.referrer?("　介绍人："+esc(refName||"加载中…")):("　介绍人：无"))+"</div></div></div>"+
+    /* 第一排：30% · 我的钱包 · 消费金（原赠送额度） */
     '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">'+
     '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:var(--primary);line-height:1.2">30%</div><div class="hint" style="margin-top:4px">推广佣金比例</div></div>'+
-    '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:#16a34a;line-height:1.2">'+fmtMoney(fInfo.fee)+'</div><div class="hint" style="margin-top:4px">本月佣金</div></div>'+
-    '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:var(--text-1);line-height:1.2">'+fmtMoney(cs.total)+'</div><div class="hint" style="margin-top:4px">累计推广佣金</div></div>'+
+    '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:var(--text-1);line-height:1.2">'+fmtMoney(balNum(me.ownBalance))+'</div><div class="hint" style="margin-top:4px">我的钱包</div></div>'+
+    '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:#d97706;line-height:1.2">'+fmtMoney(balNum(me.giftBalance))+'</div><div class="hint" style="margin-top:4px">消费金</div></div>'+
     '</div>'+
+    /* 第二排：本月佣金（已扣除本月转入钱包的金额） · 累计推广佣金 · 已提现(现金) */
     '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">'+
-    '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:var(--text-1);line-height:1.2">'+fmtMoney(cs.withdrawn)+'</div><div class="hint" style="margin-top:4px">已提现</div></div>'+
-    '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:#16a34a;line-height:1.2">'+fmtMoney(cs.pending)+'</div><div class="hint" style="margin-top:4px">待提现</div></div>'+
+    '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:#16a34a;line-height:1.2">'+fmtMoney(_feeMonth)+'</div><div class="hint" style="margin-top:4px">本月佣金</div></div>'+
+    '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:var(--text-1);line-height:1.2">'+fmtMoney(cs.total)+'</div><div class="hint" style="margin-top:4px">累计推广佣金</div></div>'+
+    '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:var(--text-1);line-height:1.2">'+fmtMoney(wsp.cash)+'</div><div class="hint" style="margin-top:4px">已提现(现金)'+(wsp.topup>0?'<br>另转入钱包 '+fmtMoney(wsp.topup):'')+'</div></div>'+
+    '</div>'+
+    /* 第三排：待提现（「转入钱包」直接放在「待提现」这几个字后面，同一格内） · 可预拿佣金 */
+    '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">'+
+    '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:#16a34a;line-height:1.2">'+fmtMoney(cs.pending)+'</div>'+
+      '<div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:5px"><span class="hint" style="margin:0">待提现</span>'+
+      '<button type="button" onclick="shareCommissionToWallet()" style="border:0;background:var(--primary);color:#fff;border-radius:6px;padding:2px 8px;font-size:11.5px;font-weight:700;line-height:1.6;cursor:pointer;white-space:nowrap">转入钱包</button></div></div>'+
     '<div style="flex:1;min-width:100px;background:linear-gradient(135deg,#fff7ed,#ffedd5);border:1px solid #fed7aa;border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:#d97706;line-height:1.2">'+fmtMoney(pkgPendingCommOf(me.id))+'</div><div class="hint" style="margin-top:4px">可预拿佣金</div></div>'+
     '</div>'+
-    '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">'+
-    '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:var(--text-1);line-height:1.2">'+fmtMoney(balNum(me.ownBalance))+'</div><div class="hint" style="margin-top:4px">自有余额(可退)</div></div>'+
-    '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:#d97706;line-height:1.2">'+fmtMoney(balNum(me.giftBalance))+'</div><div class="hint" style="margin-top:4px">赠送额度(不可退)</div></div>'+
+    '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'+
+    '<button class="btn btn-sm btn-ghost" style="flex:1;min-width:120px" type="button" onclick="shareBalanceHistory()">我的余额流水</button>'+
     '</div>'+
     '<div class="hint" style="margin:10px 0 6px">本月直推成交 '+fInfo.rows.length+' 单'+(fInfo.redeemCount?'（其中套餐核销 '+fInfo.redeemCount+' 次 · 核销价值 '+fmtMoney(fInfo.redeemValue)+'）':'')+' · 实收 '+fmtMoney(fInfo.amount)+(fInfo.redeemCount?'':' · 成本 '+fmtMoney(fInfo.cost)+' · 毛利 '+fmtMoney(fInfo.profit))+' → 佣金 <b>'+fmtMoney(fInfo.fee)+'</b>（线下打款结算）</div>'+
-    '<div class="hint" style="margin-top:8px">提现需联系门店管理员线下办理，您本人不可自行提现。</div>';
+    '<div class="hint" style="margin-top:8px">佣金可自助「转入钱包」用于消费（转入后本月佣金与待提现同步扣减）；<b>提现仍须由门店管理员办理</b>，您本人不能直接提现。</div>';
   // 3) 我的套餐与预约：套餐卡、购买与退款记录（已退款的卡也保留显示）
   var myPkgsAll=(DB.packageBuys||[]).filter(function(b){return b.customerId===me.id;})
     .sort(function(x,y){
@@ -5786,6 +5844,8 @@ function sharePull(manual){
   if(manual)toast("正在刷新云端数据…","ok");
   return fetchShareData(mob,hp).then(function(d){
     applyShareCloudData(d);
+    return pullShareWithdrawals(mob,hp).catch(function(){return false;});
+  }).then(function(){
     cloudConnected=true;updateCloudUI();
     if(manual)toast("已刷新：共享数据已更新","ok");
     return true;
@@ -6937,12 +6997,31 @@ function promoPartners(){
 function promoPoolPartners(){
   return promoPartners().filter(function(c){return !promoIsStoreAcct(c);});
 }
-/* 注册赠送点：服务端已为每位推广伙伴初始化 1 点（2026-11-27 起 90 天）；
-   拉取到精确记录时用记录值，未拉到时按统一有效期兜底，避免把“未取到”显示成 0 */
-var PROMO_GIFT_EXPIRE_DEFAULT="2027-02-25T23:59:59+08:00";
+/* 注册赠送点：服务端已为每位推广伙伴初始化 1 点；
+   有效期＝「该客户注册当天」往后 90 天（到第 90 天 23:59:59），每人各算各的，不能写死同一个日期；
+   拉取到精确记录（云端 promo_points 带 expire_at）时用记录值，未拉到时按注册日+90天兜底 */
+var PROMO_GIFT_DAYS=90;
+function promoGiftExpireOf(c){
+  if(!c)return null;
+  var raw=c.created_at||c.createdAt||c.createdAtStr||c.regDate||c.registerDate||"";
+  var t=Date.parse(raw);
+  if(!isFinite(t))return null;
+  var d=new Date(t+PROMO_GIFT_DAYS*86400000);
+  d.setHours(23,59,59,999);
+  return d;
+}
+function promoGiftExpireStr(c){
+  var d=promoGiftExpireOf(c);
+  if(!d)return "";
+  function p(n){return (n<10?"0":"")+n;}
+  return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());
+}
 function promoGiftOf(cid,giftMap){
   if(giftMap&&giftMap[cid]!=null)return giftMap[cid];
-  if(new Date().getTime()>new Date(PROMO_GIFT_EXPIRE_DEFAULT).getTime())return 0;
+  var c=(typeof customerById==="function")?customerById(cid):null;
+  var exp=promoGiftExpireOf(c);
+  /* 算不出注册日（老数据缺 created_at）时不判过期，按有效处理，避免误清 0 */
+  if(exp&&Date.now()>exp.getTime())return 0;
   return PROMO.giftPoints;
 }
 function promoTotalPoints(ym,giftMap){
@@ -7081,8 +7160,8 @@ function renderSharePromo(me,ym){
     var singleTxt='';
     box2.innerHTML=
       '<div style="display:flex;gap:10px;flex-wrap:wrap">'+
-      '<div style="flex:1;min-width:130px;background:var(--bg-1);border-radius:10px;padding:10px"><div class="hint">注册赠送点 · 90 天</div><div style="font-size:20px;font-weight:800">'+giftPts.toFixed(1)+' 点</div></div>'+
-      '<div style="flex:1;min-width:130px;background:var(--bg-1);border-radius:10px;padding:10px"><div class="hint">本月直推业绩点 · 当月有效</div><div style="font-size:20px;font-weight:800;color:var(--primary)">'+dptPts.toFixed(1)+' 点</div></div>'+
+      '<div style="flex:1;min-width:130px;background:var(--bg-1);border-radius:10px;padding:10px"><div class="hint"'+((function(){var s=promoGiftExpireStr(me);return s?' title="注册日+90天，有效期至 '+s+'"':'';})())+'>注册赠送点 · 90 天</div><div style="font-size:20px;font-weight:800">'+giftPts.toFixed(1)+' 点</div></div>'+
+      '<div style="flex:1;min-width:130px;background:var(--bg-1);border-radius:10px;padding:10px"><div class="hint">当月有效点</div><div style="font-size:20px;font-weight:800;color:var(--primary)">'+dptPts.toFixed(1)+' 点</div></div>'+
       '<div style="flex:1;min-width:130px;background:var(--bg-1);border-radius:10px;padding:10px"><div class="hint">本月自消费额</div><div style="font-size:20px;font-weight:800">'+fmtMoney(selfSpend)+'</div></div>'+
       '<div style="flex:1;min-width:130px;background:var(--bg-1);border-radius:10px;padding:10px"><div class="hint">本人自消费分红点</div><div style="font-size:20px;font-weight:800">'+sptPts.toFixed(1)+' 点</div></div>'+
       '</div>'+
@@ -7337,14 +7416,74 @@ function withdrawnTotal(shareId){
   withdrawalList(shareId).forEach(function(w){s+=+w.amount||0;});
   return Math.round(s*100)/100;
 }
+/* 佣金去向拆分：现金提现 / 转入我的钱包（以备注前缀 [佣金转钱包] 区分） */
+function withdrawnSplit(shareId){
+  var cash=0,topup=0;
+  withdrawalList(shareId).forEach(function(w){
+    var a=+w.amount||0;
+    if(String(w.note||"").indexOf("[佣金转钱包]")===0)topup+=a;else cash+=a;
+  });
+  return {cash:Math.round(cash*100)/100,topup:Math.round(topup*100)/100,total:Math.round((cash+topup)*100)/100};
+}
+/* 某月「佣金转入钱包」的合计（用于本月佣金扣减；ym 为空则统计全部） */
+function monthTopupOf(shareId,ym){
+  var s=0;
+  (DB.withdrawals||[]).forEach(function(w){
+    if(!w||w.shareId!==shareId)return;
+    if(String(w.note||"").indexOf("[佣金转钱包]")!==0)return;
+    var d=String(w.time||"").slice(0,7);
+    if(ym&&d&&d!==ym)return;
+    s+=+w.amount||0;
+  });
+  return Math.round(s*100)/100;
+}
 function commissionSummary(shareId){
   // 2026-11-27 新口径：累计推广佣金（固定 30%，实收−成本的纯利润）− 已提现
   var total=promoFeesTotal(shareId);
   var withd=withdrawnTotal(shareId);
   return {total:total,withdrawn:withd,pending:Math.max(0,Math.round((total-withd)*100)/100)};
 }
-var withdrawCid=null;
-function openWithdrawModal(cid){
+/* 股东端从云端拉取本人的提现/佣金转钱包记录（否则股东端本机没有这些记录，待提现不会扣减） */
+function mergeWithdrawRows(rows){
+  if(!rows||!rows.length)return;
+  DB.withdrawals=DB.withdrawals||[];
+  var byId={};
+  DB.withdrawals.forEach(function(w){if(w&&w.id)byId[w.id]=w;});
+  rows.forEach(function(r){
+    if(!r||!r.id)return;
+    byId[r.id]={id:r.id,shareId:r.customerid||r.customerId||"",name:r.customer_name||"",time:r.date||"",amount:+r.amount||0,note:r.note||"",by:r.by||""};
+  });
+  DB.withdrawals=Object.keys(byId).map(function(k){return byId[k];});
+  /* 云端记录到了，清掉之前「本地暂记」的同额同人记录，避免重复扣减 */
+  var temps={};DB.withdrawals.forEach(function(w){if(w&&w.note&&String(w.note).indexOf("本地暂记")>=0)temps[w.id]=w;});
+  rows.forEach(function(r){
+    if(!r||!r.id)return;
+    var sid=String(r.customerid||r.customerId||""),amt=+r.amount||0;
+    Object.keys(temps).forEach(function(k){
+      var t=temps[k];
+      if(String(t.shareId)===sid&&Math.abs((+t.amount||0)-amt)<0.005){delete byId[k];delete temps[k];}
+    });
+  });
+  DB.withdrawals=Object.keys(byId).map(function(k){return byId[k];});
+  try{saveDB({skipPush:true});}catch(e){}
+}
+function pullShareWithdrawals(mob,hp,shareId){
+  var sid=shareId||(shareSess&&shareSess.cid)||"";
+  /* 优先走安全函数（匿名读表被 RLS 拦截，只会拿到空数组） */
+  return sFetch("/rest/v1/rpc/share_withdraw_list",{method:"POST",body:{p_phone:mob,p_pwd_hash:hp}}).then(function(r){
+    if(r&&r.ok){
+      var j=r.json||{};
+      if(j&&j.ok!==false){mergeWithdrawRows(j.rows||[]);return true;}
+    }
+    if(!sid)return false;
+    return sFetch("/rest/v1/withdrawals?select=id,customerid,customer_name,date,amount,note,by&customerid=eq."+encodeURIComponent(sid)+"&limit=500").then(function(r2){
+      if(!r2||!r2.ok)return false;
+      mergeWithdrawRows(r2.json||[]);
+      return true;
+    });
+  }).catch(function(){return false;});
+}
+var withdrawCid=null;function openWithdrawModal(cid){
   if(!canEdit()){toast("无权限操作提现","err");return;}
   var c=customerById(cid);
   if(!c){toast("客户不存在","err");return;}
@@ -7378,19 +7517,99 @@ function doWithdraw(){
   toast("已为 "+c.name+" 提现 "+fmtMoney(amt),"ok");
   addLog("佣金提现",c.name,fmtMoney(amt));
 }
+/* 把股东佣金转入他的「我的钱包」：记一条提现（从佣金池扣出，待提现随之减少），同时加到钱包余额 */
+function doCommissionToWallet(){
+  if(!canEdit()){toast("无权限操作","err");return;}
+  var c=customerById(withdrawCid);
+  if(!c){toast("客户不存在","err");return;}
+  var amt=Math.round((parseFloat($("withdrawAmount").value)||0)*100)/100;
+  if(!(amt>0)){toast("请输入大于 0 的金额","err");return;}
+  var cs=commissionSummary(withdrawCid);
+  if(amt>cs.pending+0.001){toast("金额不能超过待提现 "+fmtMoney(cs.pending),"err");return;}
+  var note=($("withdrawNote").value||"").trim();
+  (DB.withdrawals=DB.withdrawals||[]).push({
+    id:uid(),shareId:withdrawCid,amount:amt,name:c.name,
+    time:new Date().toISOString(),note:"[佣金转钱包]"+(note?(" "+note):""),
+    by:sess&&sess.user?sess.user.name||(sess.user.email||""):"管理员"
+  });
+  var _w=custWallet(c);
+  c.ownBalance=balNum(_w.own+amt);c.updatedAt=new Date().toISOString();
+  balLog(c,"佣金转入钱包","+ "+fmtMoney(amt)+" 由推广佣金转入 · 钱包 "+fmtMoney(_w.own)+"→"+fmtMoney(c.ownBalance));
+  saveDB();
+  if(cloudMode&&sess){try{cloudOps_pushCustomer(c);}catch(e){}}
+  closeModal("withdrawMask");
+  toast("已把 "+fmtMoney(amt)+" 佣金转入 "+c.name+" 的钱包","ok");
+  addLog("佣金转钱包",c.name,fmtMoney(amt));
+}
 
 /* ================= 客户档案 ================= */
 function customerById(id){return (DB.customers||[]).find(function(c){return c.id===id;});}
 function balNum(v){return Math.max(0,Math.round((+v||0)*100)/100);}
 function custWallet(c){return {own:balNum(c&&c.ownBalance),gift:balNum(c&&c.giftBalance)};}
-function walletDeduct(cid,amount){
+/* ===== 余额流水（记在操作日志里，action 以「余额·」开头，target=客户姓名） ===== */
+function balLog(c,act,detail){
+  if(!c)return;
+  try{addLog("余额·"+act,c.name,detail||"");}catch(e){}
+}
+function balRowsOf(c){
+  if(!c)return [];
+  return (DB.logs||[]).filter(function(r){
+    return r&&r.target===c.name&&String(r.action||"").indexOf("余额·")===0;
+  });
+}
+function walletDeduct(cid,amount,reason){
   var c=customerById(cid);if(!c)return {gift:0,own:0,left:amount};
   amount=balNum(amount);if(amount<=0)return {gift:0,own:0,left:0};
+  var _b=custWallet(c);
   var w=custWallet(c),gift=0,own=0;
-  gift=Math.min(w.gift,amount);w.gift-=gift;amount-=gift;
-  if(amount>0){own=Math.min(w.own,amount);w.own-=own;amount-=own;}
+  // 先扣「我的钱包」，钱包不够再扣消费金
+  own=Math.min(w.own,amount);w.own-=own;amount-=own;
+  if(amount>0){gift=Math.min(w.gift,amount);w.gift-=gift;amount-=gift;}
   c.giftBalance=balNum(w.gift);c.ownBalance=balNum(w.own);c.updatedAt=new Date().toISOString();
+  balLog(c,"消费抵扣","支出 "+fmtMoney(balNum(gift+own))+"（我的钱包 "+fmtMoney(own)+" + 消费金 "+fmtMoney(gift)+"） · "+(reason||"结账")+" · 钱包 "+fmtMoney(_b.own)+"→"+fmtMoney(c.ownBalance)+"｜消费金 "+fmtMoney(_b.gift)+"→"+fmtMoney(c.giftBalance));
   return {gift:balNum(gift),own:balNum(own),left:balNum(amount)};
+}
+/* ===== 结算自动抵扣（2026-12-03 新规则）=====
+   无套餐卡时按顺序自动扣：
+   1) 钱包、消费金都没钱 → 全额现场收款（不动余额）
+   2) 只有一方有钱 → 先扣这一方，扣完不够的部分现场收款
+   3) 两方都有钱 → 我的钱包扣 80%、消费金扣 20%；任一方不足由另一方补足，仍不够现场收款
+   有套餐卡核销的单不进这里（卡核销不收款）。 */
+/* 只算不扣：根据客户余额与本单金额，算出「我的钱包 / 消费金 / 现场收现」各多少。
+   规则：两边都有钱 → 钱包 80% + 消费金 20%（按本单金额拆），任一方不足由另一方补；
+   只有一方有钱 → 先用这一方；两边都没钱 → 全额现场收。 */
+function calcSplitPreview(c,amount){
+  var res={own:0,gift:0,cash:0,split:false};
+  amount=balNum(amount);
+  if(!c||amount<=0){res.cash=amount;return res;}
+  var w=custWallet(c);
+  if(balNum(w.own+w.gift)<=0){res.cash=amount;return res;}
+  var needOwn=0,needGift=0;
+  if(w.own>0&&w.gift>0){
+    needOwn=balNum(amount*0.8);
+    needGift=balNum(amount-needOwn);
+    res.split=true;
+  }else if(w.own>0){needOwn=amount;}
+  else{needGift=amount;}
+  var own=Math.min(w.own,needOwn),gift=Math.min(w.gift,needGift);
+  var left=balNum(amount-own-gift);
+  if(left>0&&balNum(w.own-own)>0){var a1=Math.min(balNum(w.own-own),left);own=balNum(own+a1);left=balNum(left-a1);}
+  if(left>0&&balNum(w.gift-gift)>0){var a2=Math.min(balNum(w.gift-gift),left);gift=balNum(gift+a2);left=balNum(left-a2);}
+  res.own=own;res.gift=gift;res.cash=left;
+  return res;
+}
+function settleSplitDeduct(cid,amount,reason){
+  var c=customerById(cid);
+  var res=calcSplitPreview(c,amount);
+  amount=balNum(amount);
+  if(!c||amount<=0)return res;
+  if(res.own<=0&&res.gift<=0){res.cash=amount;return res;}
+  var w=custWallet(c),own=res.own,gift=res.gift,left=res.cash;
+  c.ownBalance=balNum(w.own-own);c.giftBalance=balNum(w.gift-gift);c.updatedAt=new Date().toISOString();
+  balLog(c,"消费抵扣","支出 "+fmtMoney(balNum(own+gift))+"（我的钱包 "+fmtMoney(own)+" + 消费金 "+fmtMoney(gift)+"）"+(left>0?("，余额不足部分现场收款 "+fmtMoney(left)):"")+" · "+(reason||"结账")+" · 钱包 "+fmtMoney(w.own)+"→"+fmtMoney(c.ownBalance)+"｜消费金 "+fmtMoney(w.gift)+"→"+fmtMoney(c.giftBalance));
+  // 扣完立即把该客户的余额推上云：股东端拉的正是云端 customers，延迟推送就会显示旧余额
+  try{if(typeof cloudOps_pushCustomer==="function")cloudOps_pushCustomer(c);}catch(e){}
+  return res;
 }
 var balanceEdit={cid:null,mode:"own"};
 function openBalanceModal(cid,mode){
@@ -7398,27 +7617,148 @@ function openBalanceModal(cid,mode){
   var c=customerById(cid);if(!c)return;
   balanceEdit={cid:cid,mode:mode};
   var w=custWallet(c);
-  $("balanceTitle").textContent=mode==="own"?"修改自有余额（可退）":"赠送额度（不可退）";
-  $("balanceCurrent").textContent="当前"+(mode==="own"?"自有余额":"赠送额度")+"："+fmtMoney(mode==="own"?w.own:w.gift);
-  $("balanceHint").textContent=mode==="own"?"自有余额可退；消费时先扣赠送额度，再扣自有余额。":"赠送额度只能到店消费抵扣，不可提现、不参与退款。";
-  $("balanceInput").value=String(mode==="own"?w.own:w.gift);
+  if(mode==="add"){
+    $("balanceTitle").textContent="钱包充值（可退）";
+    $("balanceCurrent").textContent="当前我的钱包："+fmtMoney(w.own);
+    $("balanceHint").textContent="输入客户本次充值的金额，会累加到「我的钱包」，可退；流水会记一条充值。";
+    $("balanceInput").value="";
+  }else if(mode==="wout"){
+    $("balanceTitle").textContent="钱包提现（仅管理员）";
+    $("balanceCurrent").textContent="当前我的钱包："+fmtMoney(w.own);
+    $("balanceHint").textContent="输入本次给客户提现的金额，会从「我的钱包」扣掉；消费金不可提现、不参与退款。";
+    $("balanceInput").value="";
+  }else{
+    $("balanceTitle").textContent=mode==="own"?"修改我的钱包":"消费金";
+    $("balanceCurrent").textContent="当前"+(mode==="own"?"我的钱包":"消费金")+"："+fmtMoney(mode==="own"?w.own:w.gift);
+    $("balanceHint").textContent=mode==="own"?"「我的钱包」= 客户充值的钱，可退；消费时先扣钱包，钱包不够再扣消费金。":"消费金只能到店消费抵扣，不可提现、不参与退款。";
+    $("balanceInput").value=String(mode==="own"?w.own:w.gift);
+  }
+  renderBalanceHistory(c);
   showModal("balanceMask");
   setTimeout(function(){var i=$("balanceInput");i.focus();i.select();},50);
+}
+function balLogHtml(rows){
+  if(!rows||!rows.length)return '<div style="color:var(--text-3);font-size:12.5px;padding:10px 0">暂无余额流水</div>';
+  var canDel=(typeof canEdit==="function"&&canEdit());
+  var h='';
+  rows.forEach(function(r){
+    h+='<div style="padding:9px 0;border-bottom:1px solid var(--border)">'+
+        '<div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline">'+
+          '<b style="font-size:13.5px;color:var(--text-1)">'+esc(String(r.action||"").replace("余额·",""))+'</b>'+
+          '<span style="font-size:11.5px;color:var(--text-3);white-space:nowrap">'+esc(r.minute||"")+'</span></div>'+
+        '<div style="font-size:12.5px;color:var(--text-2);line-height:1.7;margin-top:3px">'+esc(r.detail||"")+'</div>'+
+        '<div style="font-size:11.5px;color:var(--text-3);margin-top:2px;display:flex;justify-content:space-between;align-items:center;gap:8px">'+
+          '<span>经办：'+esc(r.actor||"-")+'</span>'+
+          (canDel?'<button class="btn btn-ghost-danger btn-xs" type="button" onclick="delBalLog(\''+esc(r.id||"")+'\')">删除这条</button>':'')+
+        '</div>'+
+      '</div>';
+  });
+  return h;
+}
+/* 删除一条余额流水（仅管理员）。只删记录，不改余额；云端同步删除。 */
+var balHistCid=null;
+function delBalLog(id){
+  if(!canEdit()){toast("只有管理员可以删除余额流水","err");return;}
+  var r=(DB.logs||[]).find(function(x){return x&&x.id===id;});
+  if(!r){toast("这条流水已不存在","err");return;}
+  if(!confirm("删除这条余额流水？\n\n"+String(r.action||"").replace("余额·","")+" · "+(r.minute||"")+"\n"+(r.detail||"")+"\n\n只删除记录，不会改动钱包余额。"))return;
+  DB.logs=(DB.logs||[]).filter(function(x){return !x||x.id!==id;});
+  saveDB();
+  if(cloudMode&&sess){
+    cloudDeleteRows("logs",[id]).catch(function(e){toast("流水已在本机删除，云端删除失败："+((e&&e.message)||e),"warn");});
+  }
+  // 两个弹窗都可能开着：都刷新一次
+  try{if(balHistCid&&$("balHistBody"))openBalanceHistory(balHistCid);}catch(e){}
+  try{if(balanceEdit&&balanceEdit.cid){var _c=customerById(balanceEdit.cid);if(_c)renderBalanceHistory(_c);}}catch(e){}
+  toast("已删除该条余额流水");
+}
+function renderBalanceHistory(c){
+  var box=$("balanceLogBox");if(!box)return;
+  box.innerHTML=balLogHtml(balRowsOf(c).slice(0,12));
 }
 function confirmBalanceEdit(){
   var c=customerById(balanceEdit.cid);if(!c){closeModal("balanceMask");return;}
   var n=parseFloat($("balanceInput").value);
   if(isNaN(n)||n<0){toast("请输入不小于 0 的金额","err");return;}
   n=balNum(n);
-  if(balanceEdit.mode==="own"){c.ownBalance=n;toast("自有余额已改为 "+fmtMoney(n));}
-  else{c.giftBalance=n;toast("赠送额度已设为 "+fmtMoney(n));}
-  addLog(balanceEdit.mode==="own"?"充值自有余额":"设置赠送额度",c.name,fmtMoney(n));
+  var _old=custWallet(c);
+  if(balanceEdit.mode==="add"){
+    if(n<=0){toast("充值金额要大于 0","err");return;}
+    c.ownBalance=balNum(_old.own+n);
+    balLog(c,"钱包充值","+ "+fmtMoney(n)+" · "+fmtMoney(_old.own)+"→"+fmtMoney(c.ownBalance));
+    toast("已充值 "+fmtMoney(n)+"，我的钱包 "+fmtMoney(c.ownBalance));
+  }else if(balanceEdit.mode==="wout"){
+    if(!canEdit()){toast("只有管理员可以办理提现","err");return;}
+    if(n<=0){toast("提现金额要大于 0","err");return;}
+    if(n>_old.own+0.001){toast("最多可提现 "+fmtMoney(_old.own)+"（消费金不可提现）","err");return;}
+    c.ownBalance=balNum(_old.own-n);
+    balLog(c,"钱包提现","- "+fmtMoney(n)+" · "+fmtMoney(_old.own)+"→"+fmtMoney(c.ownBalance)+"（管理员办理）");
+    addLog("钱包提现",c.name,fmtMoney(n));
+    toast("已为客户 "+c.name+" 提现 "+fmtMoney(n));
+  }else{
+    var _oldV=balanceEdit.mode==="own"?_old.own:_old.gift;
+    var _diff=Math.round((n-_oldV)*100)/100;
+    if(balanceEdit.mode==="own"){c.ownBalance=n;toast("我的钱包已改为 "+fmtMoney(n));}
+    else{c.giftBalance=n;toast("消费金已设为 "+fmtMoney(n));}
+    if(_diff!==0){
+      balLog(c,balanceEdit.mode==="own"?"改我的钱包":"改消费金",
+        (_diff>0?"增加 ":"扣减 ")+fmtMoney(Math.abs(_diff))+" · "+fmtMoney(_oldV)+"→"+fmtMoney(n)+"（直接覆盖）");
+    }
+  }
   c.updatedAt=new Date().toISOString();saveDB();
   if(cloudMode&&sess)cloudOps_pushCustomer(c);
   closeModal("balanceMask");
   renderCustomerConsumptionManager();
 }
+function openBalanceHistory(cid){
+  var c=customerById(cid);if(!c)return;
+  balHistCid=cid;
+  var w=custWallet(c);
+  var rows=balRowsOf(c);
+  $("balHistTitle").textContent="余额流水 · "+c.name;
+  $("balHistSummary").innerHTML="我的钱包 <b>"+fmtMoney(w.own)+"</b>　消费金 <b style=\"color:#d97706\">"+fmtMoney(w.gift)+"</b>（只能消费）";
+  $("balHistBody").innerHTML=balLogHtml(rows.slice(0,200));
+  showModal("balHistMask");
+}
 function adjustOwnBalance(cid){openBalanceModal(cid,"own");}
+function rechargeWallet(cid){openBalanceModal(cid,"add");}
+function withdrawWallet(cid){openBalanceModal(cid,"wout");}
+/* 股东端自助：把推广佣金转入自己的「我的钱包」（转进去可消费、也可再由管理员办理钱包提现） */
+function shareCommissionToWallet(){
+  if(!shareSess||!shareSess.pwdHash){toast("登录状态已失效，请重新登录","err");return;}
+  var me=customerById(shareSess.cid);if(!me)return;
+  var pend=Math.max(0,Math.round((promoFeesTotal(me.id)-withdrawnTotal(me.id))*100)/100);
+  if(!(pend>0)){toast("当前没有可转入的佣金","err");return;}
+  var s=prompt("可转入佣金 "+fmtMoney(pend)+" 元\n请输入要转入「我的钱包」的金额（元）：",String(pend));
+  if(s===null)return;
+  var amt=Math.round((parseFloat(s)||0)*100)/100;
+  if(!(amt>0)){toast("金额要大于 0","err");return;}
+  if(amt>pend+0.001){toast("最多可转入 "+fmtMoney(pend),"err");return;}
+  toast("正在转入，请稍候…","ok");
+  sFetch("/rest/v1/rpc/share_commission_to_wallet",{method:"POST",body:{p_phone:shareSess.phone,p_pwd_hash:shareSess.pwdHash,p_amount:amt}})
+    .then(function(r){
+      var j=(r&&r.json)||{};
+      if(!r||!r.ok){
+        var msg=(j&&(j.message||j.error))||(r&&r.text)||"";
+        if(/PGRST202|does not exist|Could not find/i.test(String(msg)))toast("该功能尚未开通，请联系门店管理员","err");
+        else toast("转入失败："+(msg||"网络错误"),"err");
+        return;
+      }
+      toast("已转入 "+fmtMoney(amt)+"，可在「我的钱包」查看","ok");
+      var _p=null;try{_p=sharePull(true);}catch(e){}
+      Promise.resolve(_p).then(function(ok){
+        if(ok===true)return;
+        /* 云端刷新失败：本地先记一条暂记，保证本月佣金与待提现在本机立即扣减 */
+        (DB.withdrawals=DB.withdrawals||[]).push({id:uid(),shareId:me.id,name:me.name||"",time:new Date().toISOString(),amount:amt,note:"[佣金转钱包] 股东自助转入（本地暂记）",by:"股东自助"});
+        try{saveDB({skipPush:true});}catch(e){}
+        try{renderShareBoard();}catch(e){}
+      });
+    }).catch(function(){toast("转入失败，请检查网络","err");});
+}
+function shareBalanceHistory(){
+  if(!shareSess)return;
+  openBalanceHistory(shareSess.cid);
+}
 function grantGiftBalance(cid){openBalanceModal(cid,"gift");}
 function logActor(){
   if(shareSess&&shareSess.name)return shareSess.name;
@@ -8281,12 +8621,13 @@ function refundPkg(bid){
   $("refundBody").innerHTML=
     '<div style="padding:4px 2px 12px">'+
       '<div class="member-cell"><span class="avatar" style="background:#d97706">🎫</span>'+
-      '<div class="info"><div class="name">'+esc(b.name)+'</div><div class="role">'+esc(b.date)+' 购 · 实付 '+fmtMoney(price)+' · '+(b.isShare?"共享股东价购":"普通价购")+"</div></div></div>"+
+      '<div class="info"><div class="name">'+esc(b.name)+'</div><div class="role">'+esc(b.date)+' 购 · 实付 '+fmtMoney(price)+' · '+(b.isShare?"共享股东价购":"普通价购")+" · 付款："+(PAY_METHODS[b.method]||b.method||"未记录")+"</div></div></div>"+
       (hasTotals?
         '<table style="margin-top:12px"><tr><th style="text-align:left">项目</th><th style="text-align:center">已核销</th><th style="text-align:center">剩余</th><th style="text-align:right">市价</th><th style="text-align:right">已核销金额</th></tr>'+rows+"</table>"+
         '<div style="font-size:12.5px;color:var(--text-2);margin-top:10px;line-height:2">'+
         '<div>已核销金额（按市价结算）：<b style="color:var(--danger)">'+fmtMoney(usedTotal)+'</b></div>'+
-        '<div>可退款（购买价 − 已核销金额）：<b style="font-size:18px;color:var(--text-1)">'+fmtMoney(refundAmt)+'</b></div></div>'
+        '<div>可退款（购买价 − 已核销金额）：<b style="font-size:18px;color:var(--text-1)">'+fmtMoney(refundAmt)+'</b></div>'+
+        '<div style="color:var(--ok)">退款将退回客户「我的钱包」；客户需要现金时，再由管理员办理钱包提现</div></div>'
         :'<div class="hint" style="margin-top:10px">可退款金额（默认=实付金额）：</div>')+
       '<div class="form-item" style="margin-top:10px"><label>退款金额（元）<span class="req">*</span></label><input id="refundAmount" type="number" min="0" step="0.01" value="'+refundAmt+'"></div>'+
       '<div class="hint" style="margin-top:8px">确认退款后：该卡不可再核销，其未核销的预拿佣金全部取消，已核销部分佣金不追回。</div>'+
@@ -8298,12 +8639,25 @@ function confirmRefundPkg(){
   var b=(DB.packageBuys||[]).find(function(x){return x.id===refundPkgId;});
   if(!b||b.refunded){closeModal("refundMask");return;}
   var amt=Math.max(0,parseFloat($("refundAmount").value)||0);
+  if(amt>(+b.price||0)+0.001){toast("退款金额不能超过实付 "+fmtMoney(+b.price||0),"err");return;}
   if(!confirm("确认退款「"+b.name+"」"+fmtMoney(amt)+"？退款后该卡不可再核销，未核销的预拿佣金将取消。"))return;
   b.refunded=true;
   b.refundAt=todayStr()+" "+pad(new Date().getHours())+":"+pad(new Date().getMinutes());
   b.refundAmount=Math.round(amt*100)/100;
   b.usedAmount=Math.round(((+b.price||0)-amt)*100)/100;
-  var _rc=b.customerId?customerById(b.customerId):null; if(_rc){_rc.giftBalance=0;_rc.updatedAt=new Date().toISOString();}
+  var _rc=b.customerId?customerById(b.customerId):null;
+  if(_rc){
+    var _wBefore=custWallet(_rc);
+    var _toWallet=Math.round(amt*100)/100; // 退款一律退回「我的钱包」，客户再按提现规则从钱包提现
+    _rc.giftBalance=0;
+    if(_toWallet>0)_rc.ownBalance=balNum(_wBefore.own+_toWallet);
+    _rc.updatedAt=new Date().toISOString();
+    b.refundToWallet=_toWallet;
+    if(_toWallet>0)balLog(_rc,"套餐退款回冲","+ "+fmtMoney(_toWallet)+" 退回我的钱包 · 卡「"+b.name+"」· 钱包 "+fmtMoney(_wBefore.own)+"→"+fmtMoney(_rc.ownBalance));
+    if(_wBefore.gift>0)balLog(_rc,"退款清空消费金","- "+fmtMoney(_wBefore.gift)+" 消费金归零（不可退） · 卡「"+b.name+"」");
+    // 退款同时把该客户的余额（赠送额已归零）单条上推云端，否则股东端/其它电脑仍显示旧赠送额度，下次拉取还会盖回来
+    if(cloudMode&&sess){try{cloudOps_pushCustomer(_rc);}catch(e){}}
+  }
   // 退款记录（保留供统计报表查看）
   DB.refunds=DB.refunds||[];
   DB.refunds.push({id:uid(),cardId:b.id,date:todayStr(),time:pad(new Date().getHours())+":"+pad(new Date().getMinutes()),
@@ -8390,7 +8744,7 @@ function pushPkgCards(ids){
     cloudUpsert("packagebuys",rows,"id").catch(function(e){toast("套餐卡云端同步失败："+(e&&e.message?e.message:e),"err");});
   }catch(e){}
 }
-var PAY_METHODS={cash:"现金",wechat:"微信",alipay:"支付宝",card:"银行卡",other:"其他",free:"免费"};
+var PAY_METHODS={cash:"现金",wechat:"微信",alipay:"支付宝",card:"银行卡",wallet:"钱包余额",other:"其他",free:"免费"};
 function custOfAppt(a){
   var cust=a.customer_id?customerById(a.customer_id):null;
   if(!cust&&a.client)cust=(DB.customers||[]).find(function(c){return c.name===a.client;})||null;
@@ -8415,12 +8769,65 @@ function isFreeGiftAppt(a){
   }
   return true;
 }
+var payModeAppt="",coModePick="",coCardPick="",coBaseAmt=0;
+function closePayMode(){closeModal("payModeMask");}
+/* 预约结算第一步：先让对方选「结算方式」，选完才进入金额确认与正式结算 */
 function openCheckout(id){
   if(!isStaff()){toast("无权限结账","err");return;}
   var a=DB.appointments.find(function(x){return x.id===id;});
   if(!a)return;
   if(a.status==="cancelled"){toast("已取消的预约不能结账","err");return;}
+  payModeAppt=id;
+  var sv=a.serviceId?serviceById(a.serviceId):null;
+  var cust=custOfAppt(a);
+  var isGift=isFreeGiftAppt(a);
+  var paid=(+a.amount||0)>0;
+  var unit=custPrice(sv,cust);
+  var amt=isGift?0:(paid?a.amount:(unit!=null?unit:0));
+  var w=cust?custWallet(cust):{own:0,gift:0};
+  var cards=(cust&&sv)?pkgCardsOf(cust.id,sv.id):[];
+  $("pmSummary").innerHTML=
+    '<div class="co-line"><span>预约</span><b>'+esc(a.date+" "+a.time)+'</b></div>'+
+    '<div class="co-line"><span>客户</span><b>'+esc(a.client||"")+(cust?"":"（未登记档案）")+'</b></div>'+
+    '<div class="co-line"><span>项目</span><b>'+esc(sv?sv.name:"未指定项目")+'</b></div>'+
+    '<div class="co-line"><span>应收</span><b>'+fmtMoney(amt)+'</b></div>'+
+    (cust?'<div class="co-line"><span>余额</span><b>钱包 '+fmtMoney(w.own)+' ｜ 消费金 '+fmtMoney(w.gift)+'</b></div>':"")+
+    (cards.length?'<div class="co-line"><span>套餐卡</span><b>'+cards.length+' 张可用</b></div>':"");
+  var opts=[];
+  if(isGift){
+    opts.push({k:"free",t:"免费名额核销（不收款）",d:"股东赠送的免费洗脸名额，本次金额固定 0"});
+  }else{
+    cards.forEach(function(b,i){
+      opts.push({k:"pkg:"+b.id,t:"🎫 套餐卡核销"+(i===0?"（按原来规则）":""),d:esc(b.name)+" 剩余 "+b.remaining[sv.id]+" "+(sv.isRent?"天":"次")+" · 不收款，余额不动"});
+    });
+    if(cust&&balNum(w.own+w.gift)>0){
+      opts.push({k:"balance",t:"我的钱包 + 消费金抵扣",d:"钱包 "+fmtMoney(w.own)+" ｜ 消费金 "+fmtMoney(w.gift)+" · 按本单 80%/20% 扣，不够的现场补现金"});
+    }else{
+      opts.push({k:"balance",t:"我的钱包 + 消费金抵扣",d:balNum(w.own+w.gift)<=0?"当前钱包和消费金都是 0，不能抵扣":"",dis:true});
+    }
+    opts.push({k:"cash",t:"现金收款",d:"规则：也会先自动扣余额，余额不够的部分才现场收现金"});
+    opts.push({k:"wechat",t:"微信收款",d:"规则：也会先自动扣余额，余额不够的部分才现场收现金"});
+  }
+  $("pmOptions").innerHTML=opts.map(function(o){
+    return '<button type="button" '+(o.dis?'disabled ':'onclick="choosePayMode(\''+o.k+'\')" ')+
+      'style="text-align:left;padding:11px 13px;height:auto;display:block;width:100%;border:1px solid var(--border);border-radius:10px;background:var(--bg-1);color:var(--text-1);cursor:'+(o.dis?'not-allowed':'pointer')+';opacity:'+(o.dis?'0.55':'1')+'">'+
+      '<div style="font-weight:600;font-size:13.5px">'+o.t+'</div>'+
+      '<div style="font-size:12px;color:var(--text-3);line-height:1.6;margin-top:3px">'+o.d+'</div></button>';
+  }).join("");
+  showModal("payModeMask");
+}
+function choosePayMode(k){
+  closeModal("payModeMask");
+  var mode=k.indexOf("pkg:")===0?"pkg":k;
+  var cardId=mode==="pkg"?k.slice(4):"";
+  _openCheckoutDetail(payModeAppt,mode,cardId);
+}
+function _openCheckoutDetail(id,mode,cardId){
+  if(!isStaff()){toast("无权限结账","err");return;}
+  var a=DB.appointments.find(function(x){return x.id===id;});
+  if(!a)return;
   checkoutApptId=id;
+  coModePick=mode||"";coCardPick=cardId||"";
   var sv=a.serviceId?serviceById(a.serviceId):null;
   var cust=custOfAppt(a);
   var isSh=cust&&cust.type==="shareholder";
@@ -8447,7 +8854,8 @@ function openCheckout(id){
     $("coAmount").disabled=true;
     if($("coAmount").parentNode)$("coAmount").parentNode.appendChild(giftTip);
   }
-  $("coMethod").value=isGift?"free":(paid?a.payMethod:"cash");
+  coBaseAmt=def;
+  $("coMethod").value=isGift?"free":(mode==="balance"?"wallet":((mode==="cash"||mode==="wechat"||mode==="alipay"||mode==="card")?mode:(paid?a.payMethod:"cash")));
   /* 共享股东本人做面部清洁：先扣本月免费次数 → 再扣累计兑换次数 → 都没有按股东价收费 */
   coShareFreeMode="";
   (function(){
@@ -8475,6 +8883,7 @@ function openCheckout(id){
         if(!((+$("coAmount").value||0)>0))$("coAmount").value=price;
       }
       if($("coAmount").parentNode)$("coAmount").parentNode.appendChild(tip);
+      updateCoPreview();
     });
   })();
   // 套餐卡抵扣区：客户有含该项目次数的套餐卡时显示可选
@@ -8485,30 +8894,81 @@ function openCheckout(id){
     if(cards.length){
       pkgBox.style.display="";
       pkgCards.innerHTML=cards.map(function(b,i){
+        var chk=(coModePick==="pkg")&&(coCardPick?b.id===coCardPick:i===0);
         return '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">'+
-          '<input type="radio" name="coPkgCard" value="'+b.id+'"'+(i===0?' checked':'')+' onchange="onCoPickPkg(this.value)">'+
+          '<input type="radio" name="coPkgCard" value="'+b.id+'"'+(chk?' checked':'')+' onchange="onCoPickPkg(this.value)">'+
           '🎫 '+esc(b.name)+' <span class="tag tag-blue">剩余 '+b.remaining[sv.id]+' '+(sv&&sv.isRent?"天":"次")+'</span></label>';
-      }).join("");
-      // 有套餐卡自动优先核销：默认选中第一张，金额自动置 0
-      coRedeemPkg=cards[0].id;
-      onCoPickPkg(cards[0].id);
+      }).join("")+
+      '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text-2)">'+
+        '<input type="radio" name="coPkgCard" value=""'+(coModePick==="pkg"?'':' checked')+' onchange="onCoPickPkg(\'\')">'+
+        '不使用套餐卡（按金额收款）</label>';
+      // 只有明确选了套餐卡核销才自动选中第一张；选现金/微信/余额时不自动核销
+      if(coModePick==="pkg"){
+        coRedeemPkg=coCardPick||cards[0].id;
+        onCoPickPkg(coRedeemPkg);
+      }else{
+        coRedeemPkg="";
+      }
     }else{
-      pkgBox.style.display="none";pkgCards.innerHTML="";
+      pkgBox.style.display="none";pkgCards.innerHTML="";coRedeemPkg="";
     }
   }
+  updateCoPreview();
   showModal("checkoutMask");
 }
+/* 金额确认区的实时提示：将扣多少、现场还要补收多少 */
+function updateCoPreview(){
+  var box=document.getElementById("coPayPrev");
+  if(!box)return;
+  var a=DB.appointments.find(function(x){return x.id===checkoutApptId;});
+  var cust=a?custOfAppt(a):null;
+  var sv=a&&a.serviceId?serviceById(a.serviceId):null;
+  var amt=Math.max(0,parseFloat($("coAmount").value)||0);
+  var method=$("coMethod").value;
+  var isGift=a?isFreeGiftAppt(a):false;
+  var card=coRedeemPkg?((DB.packageBuys||[]).find(function(b){return b.id===coRedeemPkg;})):null;
+  var willRedeem=!!(card&&card.remaining&&sv&&(+card.remaining[sv.id]||0)>0);
+  var h='<div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--bg-1);font-size:12.8px;line-height:1.75">';
+  if(isGift||willRedeem||coShareFreeMode==="free"||coShareFreeMode==="bonus"){
+    h+='<div style="font-weight:600;color:var(--ok)">本单不收款，余额不动</div>'+
+       '<div style="color:var(--text-3)">'+(isGift?'股东免费名额核销':(willRedeem?'套餐卡核销（按原来规则）':'股东免费/兑换次数核销'))+'</div>';
+  }else if(!cust){
+    h+='<div style="font-weight:600">散客（无余额档案）</div><div>现场应收 <b style="font-size:15px">'+fmtMoney(amt)+'</b>（'+(PAY_METHODS[method]||method||"未选方式")+'）</div>';
+  }else{
+    var w=custWallet(cust),p=calcSplitPreview(cust,amt);
+    h+='<div style="color:var(--text-2)">我的钱包 <b>'+fmtMoney(w.own)+'</b> ｜ 消费金 <b>'+fmtMoney(w.gift)+'</b></div>';
+    if(balNum(p.own+p.gift)>0){
+      h+='<div style="margin-top:4px">本次扣：我的钱包 <b>'+fmtMoney(p.own)+'</b> + 消费金 <b>'+fmtMoney(p.gift)+'</b>'+(p.split?' <span style="color:var(--text-3)">（80% / 20%）</span>':'')+'</div>';
+    }
+    if(balNum(p.cash)>0){
+      var _cashLbl=(!method||method==="wallet")?"现金":(PAY_METHODS[method]||method);
+      h+='<div style="margin-top:6px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:8px;padding:7px 10px;font-weight:600;line-height:1.7">余额不够，需现场补收 <span style="font-size:15px">'+fmtMoney(p.cash)+'</span>（'+_cashLbl+'）</div>';
+    }else if(amt>0){
+      h+='<div style="margin-top:6px;color:var(--ok);font-weight:600">余额足够，本单不用收现金</div>';
+    }
+  }
+  h+='</div>';
+  box.innerHTML=h;
+}
 function onCoPickPkg(cardId){
-  coRedeemPkg=cardId;
-  var sv=DB.appointments.find(function(x){return x.id===checkoutApptId;});
-  var svId=sv&&sv.serviceId?sv.serviceId:"";
+  coRedeemPkg=cardId||"";
+  var appt=DB.appointments.find(function(x){return x.id===checkoutApptId;});
+  var svId=appt&&appt.serviceId?appt.serviceId:"";
   var card=(DB.packageBuys||[]).find(function(b){return b.id===cardId;});
+  var tip=$("coTip");
+  if(!cardId){
+    if(tip)tip.innerHTML="不使用套餐卡：按金额收款（余额按 80%/20% 自动抵扣，不够现场补）";
+    $("coAmount").disabled=false;
+    if(balNum(coBaseAmt)>0)$("coAmount").value=coBaseAmt;
+    updateCoPreview();
+    return;
+  }
   if(card&&card.remaining&&svId&&card.remaining[svId]>0){
     $("coAmount").value=0;
     var svU=serviceById(svId),unit=svU&&svU.isRent?"天":"次";
-    var tip=$("coTip");
     if(tip)tip.innerHTML="已选套餐卡抵扣：<b>"+esc(card.name)+"</b> 扣减 1 "+unit+"（剩余 "+(card.remaining[svId]-1)+" "+unit+"），本次不收款";
   }
+  updateCoPreview();
 }
 function saveCheckout(){
   if(!isStaff()){toast("无权限结账","err");return;}
@@ -8521,12 +8981,27 @@ function saveCheckout(){
   else if(!method){toast("请选择收款方式","err");return;}
   var sv=a.serviceId?serviceById(a.serviceId):null;
   var cust=custOfAppt(a);
+    /* 先判定本单是否「套餐卡核销」或「股东免费/兑换核销」：这类单本就不收款，
+       必须先置零、再走钱包扣款，否则会先扣客户余额、随后金额又被清零（多扣钱）。2026-12-03 修 */
+    var _pkgCardPre=coRedeemPkg?((DB.packageBuys||[]).find(function(b){return b.id===coRedeemPkg;})):null;
+    var _willRedeem=!!(_pkgCardPre&&_pkgCardPre.remaining&&sv&&(+_pkgCardPre.remaining[sv.id]||0)>0);
+    if(_willRedeem)amt=0;
+    if(!isGift&&!_willRedeem&&(coShareFreeMode==="free"||coShareFreeMode==="bonus"))amt=0;
     var _walletPay=null;
-    if(method==="wallet"&&amt>0){
-      if(!cust){toast("钱包扣款：未匹配到客户档案","err");return;}
-      var _w0=custWallet(cust);var _wTotal=balNum(_w0.own+_w0.gift);
-      if(_wTotal<amt){toast("钱包余额不足：还差 "+fmtMoney(balNum(amt-_wTotal))+","+"err");return;}
-      _walletPay=walletDeduct(cust.id,amt);
+    /* 无套餐卡核销、金额>0：按新规则自动扣「我的钱包 80% / 消费金 20%」，不足现场补现金 */
+    if(!_willRedeem && amt>0 && cust){
+      var _pre=calcSplitPreview(cust,amt);
+      if(balNum(_pre.cash)>0){
+        var _okc=confirm("客户余额不够，需要现场补收\n\n本单应收："+fmtMoney(amt)+
+          "\n余额抵扣：我的钱包 "+fmtMoney(_pre.own)+" + 消费金 "+fmtMoney(_pre.gift)+
+          "\n需现场补收："+fmtMoney(_pre.cash)+"（"+(PAY_METHODS[method]||method)+"）"+
+          ((balNum(_pre.own+_pre.gift)<=0)?"\n（客户钱包和消费金都是 0，本单全额现场收）":"")+
+          "\n\n确认结算？");
+        if(!_okc)return;
+      }
+      _walletPay=settleSplitDeduct(cust.id,amt,"结账·"+(a.serviceName||"预约")+(a.date?("·"+a.date):""));
+      if(_walletPay&&balNum(_walletPay.cash)<=0)method="wallet";
+      else if(_walletPay&&balNum(_walletPay.cash)>0&&method==="wallet")method="cash";
     }
     var redeemNote="";
   // 套餐卡核销：扣减对应项目次数，本次不收款；佣金=（本次核销实收−项目成本）×30%
@@ -8559,7 +9034,7 @@ function saveCheckout(){
   a.updatedAt=new Date().toISOString(); // 结账时间戳：合并时本地优先，防云端旧值覆盖实时状态
   if(redeemNote)a.note=(a.note?a.note+" · ":"")+"套餐核销："+redeemNote;
   if(isGift)a.note=(a.note?a.note+" · ":"")+"免费名额核销（不收款）";
-  if(_walletPay&&(_walletPay.gift>0||_walletPay.own>0))a.note=(a.note?a.note+" · ":"")+"钱包抵扣（赠送 "+fmtMoney(_walletPay.gift)+" + 自有 "+fmtMoney(_walletPay.own)+"）";
+  if(_walletPay&&(_walletPay.gift>0||_walletPay.own>0))a.note=(a.note?a.note+" · ":"")+"余额抵扣（我的钱包 "+fmtMoney(_walletPay.own)+" + 消费金 "+fmtMoney(_walletPay.gift)+"）"+((+_walletPay.cash||0)>0?("，现场收 "+fmtMoney(_walletPay.cash)):"");
   if(sv){a.unitPrice=custPrice(sv,cust);a.serviceCost=(+sv.cost||0);}else{a.unitPrice=null;a.serviceCost=null;}
   saveDB();
   if(pkgUsed)pushPkgCards([coRedeemPkg]); // 核销扣次后立即上云，股东端套餐剩余次数同步
@@ -8571,7 +9046,10 @@ function saveCheckout(){
     }
   }catch(e){}
   closeModal("checkoutMask");
-  toast(redeemNote?("已核销套餐卡："+redeemNote):(isGift?"已核销免费领取名额（不收款）":(amt>0?("已收款 "+fmtMoney(amt)+"（"+(PAY_METHODS[method]||method)+"）"):"已结账（金额为 0）")));
+  var _payTip=(_walletPay&&((+_walletPay.own||0)>0||(+_walletPay.gift||0)>0))
+      ? ("余额扣 "+fmtMoney(balNum(_walletPay.own+_walletPay.gift))+"（钱包 "+fmtMoney(_walletPay.own)+" + 消费金 "+fmtMoney(_walletPay.gift)+"）"+((+_walletPay.cash||0)>0?("，现场收 "+fmtMoney(_walletPay.cash)+"（"+(PAY_METHODS[method]||method)+"）"):""))
+      : null;
+  toast(redeemNote?("已核销套餐卡："+redeemNote):(isGift?"已核销免费领取名额（不收款）":(_payTip||(amt>0?("已收款 "+fmtMoney(amt)+"（"+(PAY_METHODS[method]||method)+"）"):"已结账（金额为 0）"))));
   upsertConsumptionFromAppt(a,"checkout");
   addLog("预约结算",(cust?cust.name:(a.client||"")),fmtMoney(amt)+" · "+(PAY_METHODS[method]||method));
   openReceipt(checkoutApptId);
@@ -8839,11 +9317,20 @@ function saveDirectBuy(){
   var method=$("buyMethod").value;
     if(!method){toast("请选择收款方式","err");return;}
     var _walletPay2=null;
-    if(method==="wallet"&&total>0){
-      if(!c){toast("钱包扣款：未匹配到客户档案","err");return;}
-      var _w2=custWallet(c);var _w2t=balNum(_w2.own+_w2.gift);
-      if(_w2t<total){toast("钱包余额不足：还差 "+fmtMoney(balNum(total-_w2t))+","+"err");return;}
-      _walletPay2=walletDeduct(c.id,total);
+    /* 新规则：无卡核销部分按「钱包 80% / 消费金 20%」自动扣，不足现场补现金 */
+    if(total>0&&c){
+      var _pre2=calcSplitPreview(c,total);
+      if(balNum(_pre2.cash)>0){
+        var _okb=confirm("客户余额不够，需要现场补收\n\n本单应收："+fmtMoney(total)+
+          "\n余额抵扣：我的钱包 "+fmtMoney(_pre2.own)+" + 消费金 "+fmtMoney(_pre2.gift)+
+          "\n需现场补收："+fmtMoney(_pre2.cash)+"（"+(PAY_METHODS[method]||method)+"）"+
+          ((balNum(_pre2.own+_pre2.gift)<=0)?"\n（客户钱包和消费金都是 0，本单全额现场收）":"")+
+          "\n\n确认结算？");
+        if(!_okb)return;
+      }
+      _walletPay2=settleSplitDeduct(c.id,total,"直购·"+(pkgSel.length?pkgSel[0].name:"项目"));
+      if(_walletPay2&&balNum(_walletPay2.cash)<=0)method="wallet";
+      else if(_walletPay2&&balNum(_walletPay2.cash)>0&&method==="wallet")method="cash";
     }
   var now=new Date();
   var pkgFirstName=pkgSel.length?pkgSel[0].name:"";
@@ -8868,7 +9355,7 @@ function saveDirectBuy(){
     serviceName:pkgFirstName||"",items:items,
     updatedAt:now.toISOString()
   };
-  if(_walletPay2&&(_walletPay2.gift>0||_walletPay2.own>0)){rec.note=(rec.note?rec.note+" · ":"")+"钱包抵扣（赠送 "+fmtMoney(_walletPay2.gift)+" + 自有 "+fmtMoney(_walletPay2.own)+"）";}
+  if(_walletPay2&&(_walletPay2.gift>0||_walletPay2.own>0)){rec.note=(rec.note?rec.note+" · ":"")+"余额抵扣（我的钱包 "+fmtMoney(_walletPay2.own)+" + 消费金 "+fmtMoney(_walletPay2.gift)+"）"+((+_walletPay2.cash||0)>0?("，现场收 "+fmtMoney(_walletPay2.cash)):"");}
   DB.appointments.push(rec);
   // 生成套餐卡记录（预存款，含各项目剩余次数；并锁定套餐佣金：利润×比例÷总次数=每次核销佣金）
   var newCardIds=[];
@@ -8926,7 +9413,10 @@ function saveDirectBuy(){
   saveDB();
   pushPkgCards(newCardIds.concat(redeemedCardIds));
   closeModal("checkoutMask");
-  toast(redeemLog.length?("已收款 "+fmtMoney(total)+"（"+(PAY_METHODS[method]||method)+"）· 核销："+redeemLog.join("、")):("已收款 "+fmtMoney(total)+"（"+(PAY_METHODS[method]||method)+"）"));
+  var _buyTip=(_walletPay2&&((+_walletPay2.own||0)>0||(+_walletPay2.gift||0)>0))
+      ? ("已收款 "+fmtMoney(total)+"：余额扣 "+fmtMoney(balNum(_walletPay2.own+_walletPay2.gift))+"（钱包 "+fmtMoney(_walletPay2.own)+" + 消费金 "+fmtMoney(_walletPay2.gift)+"）"+((+_walletPay2.cash||0)>0?("，现场收 "+fmtMoney(_walletPay2.cash)):""))
+      : ("已收款 "+fmtMoney(total)+"（"+(PAY_METHODS[method]||method)+"）");
+  toast(redeemLog.length?(_buyTip+" · 核销："+redeemLog.join("、")):_buyTip);
   upsertConsumptionFromAppt(rec,"buy");
   addLog("直接购买",client,fmtMoney(total)+" · "+(PAY_METHODS[method]||method));
   _buyQuotaAt=0;_buyQuota=null; // 额度已消耗，下次重新取
@@ -10054,13 +10544,13 @@ function renderCustomerConsumptionManager(){
           '<div class="role">电话：'+(esc(c.phone)||"-")+'</div></div></div>'+
           '<div style="margin-top:10px;font-size:12.5px;color:var(--text-2);line-height:2">'+
           (isSh?
-            '<div>本月佣金：<b style="font-size:18px;font-weight:800;color:#16a34a">'+fmtMoney(promoFeesOf(c.id,ym2).fee)+'</b>　可预拿佣金：<b style="font-size:18px;font-weight:800;color:#d97706">'+fmtMoney(pkgPendingCommOf(c.id))+'</b></div>'+
+            '<div>本月佣金：<b style="font-size:18px;font-weight:800;color:#16a34a">'+fmtMoney(promoR2(Math.max(0,(+promoFeesOf(c.id,ym2).fee||0)-monthTopupOf(c.id,ym2))))+'</b>　可预拿佣金：<b style="font-size:18px;font-weight:800;color:#d97706">'+fmtMoney(pkgPendingCommOf(c.id))+'</b></div>'+
             '<div>累计推广佣金：<b style="color:var(--text-1)">'+fmtMoney(csum2.total)+'</b>　已提现 '+fmtMoney(csum2.withdrawn)+' · 待提现 '+fmtMoney(csum2.pending)+'</div>'
             :'<div>该客户为普通客户，无推广佣金。</div>')+
           '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border-2)"><div style="display:flex;gap:10px;flex-wrap:wrap">'+
-          '<div style="flex:1;min-width:90px;background:#fff;border:1px solid var(--border-2);border-radius:10px;padding:10px;text-align:center"><div style="font-size:18px;font-weight:800;color:var(--text-1)">'+fmtMoney(balNum(c.ownBalance))+'</div><div class="hint">自有余额(可退)</div></div>'+
-          '<div style="flex:1;min-width:90px;background:#fff;border:1px solid var(--border-2);border-radius:10px;padding:10px;text-align:center"><div style="font-size:18px;font-weight:800;color:#d97706">'+fmtMoney(balNum(c.giftBalance))+'</div><div class="hint">赠送额度(不可退)</div></div>'+
-          '</div>'+(isStaff()?'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-sm" style="flex:1" type="button" onclick="adjustOwnBalance(\''+c.id+'\')">改自有余额</button><button class="btn btn-sm btn-ghost" style="flex:1" type="button" onclick="grantGiftBalance(\''+c.id+'\')">赠送额度</button></div>':'')+
+          '<div style="flex:1;min-width:90px;background:#fff;border:1px solid var(--border-2);border-radius:10px;padding:10px;text-align:center"><div style="font-size:18px;font-weight:800;color:var(--text-1)">'+fmtMoney(balNum(c.ownBalance))+'</div><div class="hint">我的钱包</div></div>'+
+          '<div style="flex:1;min-width:90px;background:#fff;border:1px solid var(--border-2);border-radius:10px;padding:10px;text-align:center"><div style="font-size:18px;font-weight:800;color:#d97706">'+fmtMoney(balNum(c.giftBalance))+'</div><div class="hint">消费金</div></div>'+
+          '</div>'+(isStaff()?'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn btn-sm" style="flex:1;min-width:82px" type="button" onclick="rechargeWallet(\''+c.id+'\')">钱包充值</button>'+(canEdit()?'<button class="btn btn-sm btn-ghost" style="flex:1;min-width:82px" type="button" onclick="withdrawWallet(\''+c.id+'\')">钱包提现</button>':'')+'<button class="btn btn-sm btn-ghost" style="flex:1;min-width:82px" type="button" onclick="adjustOwnBalance(\''+c.id+'\')">改钱包余额</button><button class="btn btn-sm btn-ghost" style="flex:1;min-width:82px" type="button" onclick="grantGiftBalance(\''+c.id+'\')">消费金</button><button class="btn btn-sm btn-ghost" style="flex:1;min-width:82px" type="button" onclick="openBalanceHistory(\''+c.id+'\')">余额流水</button></div>':'')+
           '</div>'+
           '</div></div>'+
         '<div style="min-width:230px;flex:1;display:flex;flex-direction:column;gap:10px">'+
@@ -10260,8 +10750,20 @@ function openConsumptionModalFromCC(){
       <div class="co-summary" id="balanceCurrent"></div>
       <div class="form-item full"><label>金额（元）</label><input type="number" id="balanceInput" min="0" step="0.01" inputmode="decimal"></div>
       <div class="hint" id="balanceHint" style="margin-top:8px"></div>
+      <div style="margin-top:14px;font-size:12.5px;color:var(--text-2);letter-spacing:.04em">最近余额流水</div>
+      <div id="balanceLogBox" style="margin-top:6px;max-height:220px;overflow:auto"></div>
     </div>
     <div class="modal-foot"><button class="btn btn-ghost" type="button" onclick="closeModal('balanceMask')">取消</button><button class="btn btn-primary" type="button" onclick="confirmBalanceEdit()">保存</button></div>
+  </div>
+</div>
+<div class="mask" id="balHistMask">
+  <div class="modal">
+    <div class="modal-head"><h3 id="balHistTitle">余额流水</h3><button class="modal-x" type="button" onclick="closeModal('balHistMask')">✕</button></div>
+    <div class="modal-body">
+      <div class="co-summary" id="balHistSummary"></div>
+      <div id="balHistBody" style="margin-top:10px;max-height:52vh;overflow:auto"></div>
+    </div>
+    <div class="modal-foot"><button class="btn btn-ghost" type="button" onclick="closeModal('balHistMask')">关闭</button></div>
   </div>
 </div>
 <div class="mask" id="consumptionMask">
