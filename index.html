@@ -76,6 +76,10 @@ body.locked .content::before{content:"🔒 未登录：当前仅可查看，全�
 .section.collapsed .section-body{display:none}
 .sec-fold{flex:0 0 auto;width:28px;height:28px;margin-left:auto;border:1px solid var(--border);background:var(--bg-1);border-radius:8px;color:var(--text-2);cursor:pointer;font-size:11px;line-height:1;display:flex;align-items:center;justify-content:center}
 .sec-fold:hover{color:var(--primary);border-color:var(--primary)}
+/* 官网内容页：顶部吸顶操作条（保存/预览始终可见，不用滚到底） */
+.site-bar{position:sticky;top:-24px;z-index:20;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:10px 14px;margin:-8px 0 18px}
+.site-bar .sb-hint{flex:1 1 220px;min-width:150px;font-size:12px;color:var(--text-2);line-height:1.5}
+@media (max-width:780px){.site-bar{top:-14px;padding:8px 10px}.site-bar .btn{flex:1 1 auto;justify-content:center}}
 
 /* 统计卡 */
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:20px}
@@ -660,6 +664,11 @@ tr:hover td{background:#fafbfc}
       <!-- 数据 -->
       <!-- 官网内容 -->
       <section class="page" id="page-site">
+        <div class="site-bar">
+          <button class="btn btn-primary" type="button" onclick="saveSiteContent()">保存到云端 · 官网生效</button>
+          <button class="btn btn-ghost" type="button" onclick="openSitePage()">打开官网看看</button>
+          <span class="sb-hint" id="siteSaveHintTop">尚未读取云端内容</span>
+        </div>
         <div class="section">
           <div class="section-head"><div><h2>官网文字</h2><div class="desc">在这里改，点最下面「保存」后官网刷新即可看到；某一项留空＝删掉官网对应的那段文字（不是恢复默认）</div></div><button class="btn btn-ghost btn-sm" type="button" onclick="loadSiteContent()">从云端重新读取</button></div>
           <div class="section-body" id="siteTextForm"><div class="hint">正在读取云端内容…</div></div>
@@ -5102,7 +5111,9 @@ function renderSiteForm(force){
   host.oninput=function(){host.setAttribute("data-dirty","1");};
   host.onchange=function(){host.setAttribute("data-dirty","1");};
   renderSiteImgForm();
-  $("siteSaveHint").textContent=siteSavedTip||(siteLoaded?("已读取云端内容"+(siteUpdatedAt?" · 上次保存 "+siteUpdatedAt:"")):"云端暂无自定义内容，当前显示官网默认文案");
+  var _hint=siteSavedTip||(siteLoaded?("已读取云端内容"+(siteUpdatedAt?" · 上次保存 "+siteUpdatedAt:"")):"云端暂无自定义内容，当前显示官网默认文案");
+  $("siteSaveHint").textContent=_hint;
+  var _ht=$("siteSaveHintTop");if(_ht)_ht.textContent=_hint;
 }
 function renderSiteImgForm(){
   var host=$("siteImgForm");if(!host)return;
