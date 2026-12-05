@@ -390,7 +390,7 @@ tr:hover td{background:#fafbfc}
           <div class="section-body" id="shareBonus"></div>
         </div>
         <div class="section">
-          <div class="section-head"><div><h2>我推广的客户</h2><div class="desc">您直接介绍的客户的预约次数、时间与消费（仅统计本月消费）· 本月总消费 <b id="shareLv1MonthTotal" style="color:#16a34a">¥0</b></div></div>
+          <div class="section-head"><div><h2>我推广的客户</h2><div class="desc">您直接介绍的客户的预约次数、时间与消费（仅统计本月消费，金额＝实收＋消费金）· 本月总消费 <b id="shareLv1MonthTotal" style="color:#16a34a">¥0</b><span id="shareLv1MonthSplit" class="hint" style="margin-left:6px"></span></div></div>
           </div>
           <div class="section-body no-pad" id="shareLv1"></div>
         </div>
@@ -522,35 +522,13 @@ tr:hover td{background:#fafbfc}
                 <option value="wechat">微信</option>
                 <option value="alipay">支付宝</option>
                 <option value="card">银行卡</option>
-                <option value="wallet">钱包余额（先扣钱包，再扣赠送）</option>
+                <option value="wallet">钱包余额（先扣钱包，消费金按项目规则）</option>
                 <option value="other">其他</option>
               </select>
             </div>
             <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px">
               <button class="btn btn-ghost" type="button" onclick="resetBuy()">重置</button>
               <button class="btn btn-primary" type="button" onclick="saveDirectBuy()">确认收款并打印小票</button>
-            </div>
-          </div>
-        </div>
-        <div class="section">
-          <div class="section-head"><div><h2>苗衣出租登记</h2><div class="desc">出租项目（如苗衣）按天租出：登记租期与租金，归还时结算收款</div></div></div>
-          <div class="section-body">
-            <div class="form-grid">
-              <div class="form-item full"><label>客户档案（可选）</label><select id="rentCustPick" onchange="onRentCustPick()"></select><div class="hint">选择共享股东或普通客户后，姓名与电话自动带出；只有选「散客」才需手动填写。</div></div>
-              <div class="form-item"><label>客户姓名 *</label><input id="rentClient" placeholder="租借人姓名"></div>
-              <div class="form-item"><label>联系电话</label><input id="rentPhone" placeholder="选填"></div>
-              <div class="form-item"><label>出租项目 *</label><select id="rentService" onchange="onRentServicePick()"></select></div>
-              <div class="form-item"><label>开始日期</label><input id="rentDate" type="date"></div>
-              <div class="form-item"><label>租期（天）</label><input id="rentDays" type="number" min="1" max="365" step="1" value="1"></div>
-              <div class="form-item"><label>本项目默认租期</label><input id="rentDaysHint" type="text" disabled placeholder="选择出租项目后显示"></div>
-            </div>
-            <div class="set-row" style="align-items:center;border-top:1px solid var(--border);padding-top:14px">
-              <div class="k"><b>应收租金</b><p id="rentFeeNote">按客户身份计价：共享股东按股东价，普通客户按普通价</p></div>
-              <div style="font-size:26px;font-weight:800;color:var(--primary)" id="rentFee">￥0.00</div>
-            </div>
-            <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px">
-              <button class="btn btn-ghost" type="button" onclick="resetRent()">重置</button>
-              <button class="btn btn-primary" type="button" onclick="saveRent()">确认出租</button>
             </div>
           </div>
         </div>
@@ -779,6 +757,7 @@ tr:hover td{background:#fafbfc}
               <tr><td><b>载入示例数据</b><br><span class="hint">生成一份示例成员、项目与预约，方便快速体验功能</span></td><td style="text-align:right"><button class="btn btn-ghost" type="button" onclick="confirmLoadSample()">载入示例数据</button></td></tr>
               <tr><td><b>全店清空（连客户档案、股东账号一起删）</b><br><span class="hint">危险操作：会删光客户、股东、成员、项目、预约。需手动输入确认词才执行，建议先导出备份</span></td><td style="text-align:right"><button class="btn btn-ghost-danger" type="button" onclick="confirmClear()">全店清空</button></td></tr>
               <tr><td><b>清空预约与统计（保留客户档案）</b><br><span class="hint">清空预约/直购/出租、消费台账、套餐卡、退款记录、提现记录；保留客户档案、股东账号、服务项目与套餐定义</span></td><td style="text-align:right"><button class="btn btn-ghost-danger" type="button" onclick="clearTestData()">清空预约与统计</button></td></tr>
+              <tr><td><b>本机对齐云端（清掉本机多余旧缓存）</b><br><span class="hint">云端已经删掉的客户/预约/消费/套餐卡/提现，本机还留着的会被清掉；云端数据一条都不动。刷新解决不了的"删了又看到"用这个</span></td><td style="text-align:right"><button class="btn btn-ghost" type="button" onclick="alignLocalWithCloud()">以云端为准整理本机</button></td></tr>
             </table>
           </div>
         </div>
@@ -938,7 +917,7 @@ tr:hover td{background:#fafbfc}
           </select>
         </div>
         <div class="form-item" id="sRentDaysRow"><label>默认出租天数</label><input id="sRentDays" type="number" min="1" max="365" step="1" value="1"></div>
-        <div class="form-item full"><span class="hint">共享股东价：共享股东本人消费自动按此价结账；成本价只用于计算利润与佣金，结账页不会展示。<br>出租项目（如苗衣）：不计预约时长、不出现在预约与直接购买项目里，需在「出租登记」中按天出租，归还时结算租金。</span></div>
+        <div class="form-item full"><span class="hint">共享股东价：共享股东本人消费自动按此价结账；成本价只用于计算利润与佣金，结账页不会展示。<br>出租项目（如苗衣）：不计预约时长、不出现在预约里；会在「直接购买」列表里按天出租（数量＝天数），确认后生成出租单，归还时结算租金。</span></div>
         <div class="form-item full"><label>标识颜色</label><div class="color-row" id="sColorRow"></div></div>
       </div>
     </div>
@@ -1034,7 +1013,7 @@ tr:hover td{background:#fafbfc}
             <option value="wechat">微信</option>
             <option value="alipay">支付宝</option>
             <option value="card">银行卡</option>
-            <option value="wallet">钱包余额（先扣钱包，再扣赠送）</option>
+            <option value="wallet">钱包余额（先扣钱包，消费金按项目规则）</option>
             <option value="free">免费（不收钱）</option>
             <option value="other">其他</option>
           </select>
@@ -1083,6 +1062,7 @@ tr:hover td{background:#fafbfc}
         <div class="form-item"><label>收款方式</label>
           <select id="retMethod">
             <option value="cash">现金</option>
+            <option value="wallet">钱包余额（先扣钱包，不足再现场收）</option>
             <option value="wechat">微信</option>
             <option value="alipay">支付宝</option>
             <option value="card">银行卡</option>
@@ -3705,6 +3685,88 @@ function cloudRowNewer(tbl,row){
   var lu=row.updatedAt?(Date.parse(row.updatedAt)||0):0;
   return ct>lu+2000; // 云端比本地新 2 秒以上 → 本地这条已过期，不推
 }
+/* ===== 增量推送（2026-12-05）=====
+   以前每 15 秒把整张表全推一遍，而且每行都把 updated_at 改成"现在"，
+   于是旧标签页/旧浏览器里那份没改过的旧数据也会被当成最新推上云端，
+   把别的设备刚改的数据盖回去（多开浏览器时数据来回拉锯的根因）。
+   这里记一份"上次成功推给云端的 payload 指纹"（存在本机 localStorage，刷新后仍在）：
+   只有 payload 跟上次推的不一样（真的改过）才推，没改的行一律不推。 */
+var PUSH_SNAP_KEY="bkgbook_pushsnap_v1";
+var _pushSnap={};
+try{var _psv=localStorage.getItem(PUSH_SNAP_KEY);if(_psv)_pushSnap=JSON.parse(_psv)||{};}catch(e){_pushSnap={};}
+function savePushSnap(){try{localStorage.setItem(PUSH_SNAP_KEY,JSON.stringify(_pushSnap));}catch(e){}}
+function pushSig(p){
+  if(!p)return "";
+  var keys=Object.keys(p).filter(function(k){return k!=="updated_at";}).sort(),o={};
+  keys.forEach(function(k){o[k]=p[k];});
+  return JSON.stringify(o);
+}
+function pushNeeded(tbl,p){
+  if(!p||!p.id)return true;
+  var m=_pushSnap[tbl];
+  return !(m&&m[p.id]===pushSig(p));
+}
+function markPushed(tbl,rows){
+  if(!rows||!rows.length)return;
+  var m=_pushSnap[tbl]||(_pushSnap[tbl]={});
+  rows.forEach(function(p){if(p&&p.id)m[p.id]=pushSig(p);});
+  savePushSnap();
+}
+/* 推进一张表：只推"真的改过"的行；推成功后记指纹，并把本地该行的 updatedAt 对齐到这次推送时间。
+   localArr 与 payloads 必须一一对应（同一个 map 出来的）。 */
+function pushTable(tbl,payloads,localArr){
+  if(!payloads||!payloads.length)return Promise.resolve();
+  var byId={};
+  (localArr||[]).forEach(function(l){if(l&&l.id)byId[l.id]=l;});
+  var need=[],needLocal=[],stamp=payloads[0].updated_at||new Date().toISOString();
+  payloads.forEach(function(p){
+    if(pushNeeded(tbl,p)){need.push(p);needLocal.push(byId[p.id]||null);}
+  });
+  if(!need.length)return Promise.resolve();
+  return cloudUpsert(tbl,need,"id").then(function(){
+    markPushed(tbl,need);
+    needLocal.forEach(function(l){if(l)l.updatedAt=stamp;});
+    return null;
+  });
+}
+/* 拉取合并：同一条记录按更新时间取新的那一方。
+   本地行 updatedAt 比云端 updated_at 新 2 秒以上 → 说明本机改过还没推上去，保留本地（下次推送会带上）；
+   其余情况一律用云端（云端是多方唯一权威）。 */
+function mergeRowsLWW(tbl,cloudRows,localRows){
+  if(!tbl)return mergeRows(cloudRows,localRows);
+  var byId={};
+  (localRows||[]).forEach(function(r){if(r&&r.id)byId[r.id]=r;});
+  (cloudRows||[]).forEach(function(r){
+    if(!r||!r.id)return;
+    var l=byId[r.id];
+    if(l){
+      var lu=Date.parse(l.updatedAt||"")||0;
+      var ct=(_cloudTs[tbl]&&_cloudTs[tbl][r.id])||0;
+      if(lu&&ct&&lu>ct+2000)return; // 本地更新 → 保留本地
+    }
+    byId[r.id]=r;
+  });
+  return Object.keys(byId).map(function(k){return byId[k];});
+}
+/* ===== 余额推送保护（2026-12-05）=====
+   问题：另一台设备/另一个旧标签页做整库 pushAll 时，会把内存里的旧余额一起推回云端，
+   导致管理员刚归零的余额「过几秒又回来了」。
+   做法：记住每次拉取到的云端余额；本地余额与云端一致时，推送payload里不带 own_balance/gift_balance
+   （PostgREST upsert 只更新 payload 里的列），只有真的改过余额才推这两个字段。 */
+var _cloudBal={};
+function _balMarkCloud(id,own,gift){
+  if(!id)return;
+  _cloudBal[id]={own:balNum(own),gift:balNum(gift)};
+}
+function fillBalPayload(o,c){
+  if(!c||!c.id){o.own_balance=balNum(c&&c.ownBalance);o.gift_balance=balNum(c&&c.giftBalance);return o;}
+  var b=_cloudBal[c.id];
+  var own=balNum(c.ownBalance),gift=balNum(c.giftBalance);
+  if(!b||Math.abs(b.own-own)>0.001||Math.abs(b.gift-gift)>0.001){
+    o.own_balance=own;o.gift_balance=gift;_cloudBal[c.id]={own:own,gift:gift};
+  }
+  return o;
+}
 function errMsg(r){
   if(!r||!r.json)return "";
   return r.json.message||r.json.error_description||r.json.details||r.json.msg||"";
@@ -3827,6 +3889,7 @@ function normalizeItems(v){
 }
 var cloudSelectedApptIds=[]; // 本机视图已确认存在于云端的预约 id（普通用户据此判断哪些预约需要上推）
 var cloudSelectedMemIds=[],cloudSelectedCustIds=[],cloudSelectedSvcIds=[],cloudSelectedPkgIds=[]; // 成员/客户/服务/套餐：云端确认过但现在缺失 → 本地跟随删除（防其他设备删除后本机残留）
+var cloudLastPkgOK=false,cloudLastPkgIds=null; // 最近一次"套餐卡"云端拉取：是否成功 + 云端现存卡 id 表（null=还没拉过；用于判定本地残留旧卡=孤儿卡）
 /* 云端∪本地合并：缺省以云端为权威（同 id 云端覆盖本地），但本地存在而云端
    缺少的行必须保留——防止“拉取旧数据覆盖刚新增/离线修改”导致客户/成员/服务
    悄悄丢失（曾导致共享股东新增后消失）。 */
@@ -3910,7 +3973,7 @@ function cloudPullAll(){
       DB.members.forEach(function(m){if(_allowFollow("members")&&m&&m.id&&!memCloudIds[m.id]&&cloudSelectedMemIds.indexOf(m.id)>=0)markDeleted("members",m.id);});
       DB.members=DB.members.filter(function(m){return !(m&&m.name&&String(m.name).indexOf("__DEL__")===0);});
       cloudSelectedMemIds=(res[0]||[]).filter(function(r){return r&&r.id;}).map(function(r){return r.id;});
-      DB.members=mergeRows((res[0]||[]).filter(function(r){return !isDeletedLocal("members",r.id);}).map(stripRow),DB.members);
+      DB.members=mergeRowsLWW("members",(res[0]||[]).filter(function(r){return !isDeletedLocal("members",r.id);}).map(stripRow),DB.members);
       var svcCloud=(res[1]||[]).filter(function(r){return !isDeletedLocal("services",r.id);}).map(stripRow).map(function(s){
         if(s.price_shareholder!=null){s.priceShareholder=s.price_shareholder;delete s.price_shareholder;}
         if(s.priceShareholder==null)s.priceShareholder=s.price;
@@ -3925,7 +3988,7 @@ function cloudPullAll(){
           DB.services=svcCloud;
           try{localStorage.setItem(SEED_KEY,"1");}catch(e){}
         }else if(localStorage.getItem(SEED_KEY)==="1"){
-          DB.services=mergeRows(svcCloud,DB.services);
+          DB.services=mergeRowsLWW("services",svcCloud,DB.services);
         }
       }catch(e){DB.services=mergeRows(svcCloud,DB.services);}
       // 服务删除跟随：云端确认过但现在已不存在（硬删除）→ 本地同步删（墓碑防复活，避免旧项目被本机重新上推）
@@ -3996,6 +4059,9 @@ if(r.returned_at!=null){r.returnedAt=r.returned_at;delete r.returned_at;}
         if(a&&a.id&&!cloudIds[a.id]&&cloudSelectedApptIds.indexOf(a.id)>=0)markDeleted("appointments",a.id);
       });
       DB.appointments=pending;
+      /* 云端 appointments 表没有 gift_used 列：从云端拉回来的行会丢掉 giftUsed 字段，
+         而消费金抵扣额是佣金/奖金池/消费额口径的关键，这里统一按备注「余额抵扣（我的钱包 X + 消费金 Y）」补回 */
+      DB.appointments.forEach(function(a){if(a&&a.giftUsed==null)a.giftUsed=promoGiftUsedOf(a)||0;});
       sweepGhostMemberIds(); // 清除已删除成员残留引用（含云端拉回的墓碑 member_id）
       // 检测云端新增预约（其他设备/股东创建）并提醒管理员（同一条预约仅提醒一次，防周期拉取重复弹窗）
       var SHOWN_KEY="bkgbook_appt_shown_v1",shown={};
@@ -4036,6 +4102,7 @@ var sched=res[3]&&res[3][0];
         if(c.wx==null)c.wx="";
         if(c.own_balance!=null)c.ownBalance=balNum(c.own_balance);
         if(c.gift_balance!=null)c.giftBalance=balNum(c.gift_balance);
+        _balMarkCloud(c.id,c.ownBalance,c.giftBalance); // 记住云端余额，推送时据此判断是否真的改过
         return c;
       }),DB.customers);
       // 本地刚编辑（updatedAt 比云端 updated_at 新）→ 保留本地，避免"改完一秒又退回"
@@ -4045,6 +4112,20 @@ var sched=res[3]&&res[3][0];
         var cu=Date.parse((c&&(c.updated_at||c.updatedAt))||"")||0;
         return (lu&&(!cu||lu>cu+2000))?l:c;
       });
+      /* 客户删除跟随：云端已经没有、本地还留着的（在别处删掉的），本地跟着清，
+         避免旧浏览器一直显示已删客户、并把它再推回云端。
+         保护：① 云端这次确实返回了非空列表（防接口异常返回空把客户全清）；② 10 分钟内新建/编辑的保留（可能还没推上去）。 */
+      if(res[4]&&res[4].length&&!cloudPullFail.some(function(m){return m.indexOf("customers")===0;})){
+        var _custIds={};(res[4]||[]).forEach(function(r){if(r&&r.id)_custIds[r.id]=1;});
+        var _cNow=Date.now();
+        DB.customers=(DB.customers||[]).filter(function(c){
+          if(!c||!c.id||_custIds[c.id])return true;
+          if((_pushSnap.customers||{})[c.id])return false; // 已推成功过、云端现在没有 → 是别处删的，跟随删除
+          var ts=Date.parse(c.created_at||c.createdAt||c.updatedAt||"")||0;
+          if(!ts)return true;
+          return (_cNow-ts)<10*60*1000; // 还没推上去的新客户先留着
+        });
+      }
       // 台账上推/拉取配套：预约被删除的台账行云端 apptid 为空，拉取后回填本地 apptId，避免孤儿台账统计口径丢失
       var _localConApptId={};
       (DB.consumptions||[]).forEach(function(o){if(o&&o.id&&o.apptId)_localConApptId[o.id]=o.apptId;});
@@ -4078,7 +4159,7 @@ var sched=res[3]&&res[3][0];
         cloudSelectedPkgIds=(res[6]||[]).filter(function(r){return r&&r.id;}).map(function(r){return r.id;});
       }
       // 套餐定义 / 套餐购买卡 / 退款 / 提现（云端列名全小写，合并时转回本地字段）
-      DB.packages=mergeRows((res[6]||[]).filter(function(r){return !(r&&r.name&&String(r.name).indexOf("__DEL__")===0)&&!isDeletedLocal("packages",r.id);}).map(stripRow).map(function(p){
+      DB.packages=mergeRowsLWW("packages",(res[6]||[]).filter(function(r){return !(r&&r.name&&String(r.name).indexOf("__DEL__")===0)&&!isDeletedLocal("packages",r.id);}).map(stripRow).map(function(p){
         if(p.priceshareholder!=null){p.priceShareholder=p.priceshareholder;delete p.priceshareholder;}
         if(p.isrent!=null){p.isRent=!!p.isrent;delete p.isrent;}
         if(p.priceShareholder==null)p.priceShareholder=p.price;
@@ -4096,6 +4177,10 @@ var sched=res[3]&&res[3][0];
       // 拉取前快照本地剩余次数/已核销佣金：merge 后若本地已核销更多（remaining 更小、commUsed 更大）必须保留本地，
       // 否则刚做完的归还/结账核销会被云端旧值回滚（次数没减、佣金重复）
       var _localRem={};(DB.packageBuys||[]).forEach(function(_b){if(_b&&_b.id)_localRem[_b.id]={rem:_b.remaining||{},used:+(_b.commUsed||0)};});
+      // 记录本次"套餐卡"云端拉取结果：成功标记 + 云端现存卡 id 集合（供孤儿卡判定，云端没有的旧卡才会被清）
+      cloudLastPkgOK=!cloudPullFail.some(function(m){return m.indexOf("packagebuys")===0;});
+      cloudLastPkgIds=null;
+      if(cloudLastPkgOK){cloudLastPkgIds={};(res[7]||[]).forEach(function(r){if(r&&r.id)cloudLastPkgIds[r.id]=1;});}
       if(res[7]&&res[7].length){
         DB.packageBuys=mergeRows((res[7]||[]).map(stripRow).map(function(b){
           if(b.customerid!=null){b.customerId=b.customerid;delete b.customerid;}
@@ -4146,11 +4231,24 @@ var sched=res[3]&&res[3][0];
         // 云端暂时为空：只清本地已标记删除的退款，其余保留并重新上推（防本地退款记录被空表抹掉）
         DB.refunds=(DB.refunds||[]).filter(function(r){return r&&r.id&&!isDeletedLocal("refunds",r.id)&&!cloudRowNewer("refunds",r);});
       }
-      DB.withdrawals=mergeRows((res[9]||[]).map(stripRow).map(function(w){
+      DB.withdrawals=mergeRowsLWW("withdrawals",(res[9]||[]).map(stripRow).map(function(w){
         if(w.customerid!=null){w.shareId=w.customerid;delete w.customerid;}
         if(w.customer_name!=null){w.name=w.customer_name;delete w.customer_name;}
         return w;
       }),DB.withdrawals||[]).filter(function(w){return w&&w.id&&!isDeletedLocal("withdrawals",w.id);});
+      /* 提现删除跟随：云端已经没有、本地还留着的（别处删掉的），本地跟着清，
+         避免旧浏览器把已删的提现记录再推回云端。10 分钟内新建的保留（可能还没推上去）。 */
+      if(res[9]&&!cloudPullFail.some(function(m){return m.indexOf("withdrawals")===0;})){
+        var _wdIds={};(res[9]||[]).forEach(function(r){if(r&&r.id)_wdIds[r.id]=1;});
+        var _wdNow=Date.now();
+        DB.withdrawals=(DB.withdrawals||[]).filter(function(w){
+          if(!w||!w.id||_wdIds[w.id])return true;
+          if((_pushSnap.withdrawals||{})[w.id])return false; // 已推成功过、云端现在没有 → 是别处删的，跟随删除
+          var ts=Date.parse(w.created_at||w.createdAt||w.updatedAt||"")||0;
+          if(!ts)return true;
+          return (_wdNow-ts)<10*60*1000;
+        });
+      }
       repairPkgFlags(); // 云端拉回的直购套餐单同样自愈
       cloudConnected=true;
       renderAll();
@@ -4267,16 +4365,15 @@ function pushAll(){
         else o[k]=(c[k]!==undefined)?c[k]:null;
       });
       o.updated_at=now;
-      // 余额必须跟着推：否则结算抵扣只改本地，云端还是老余额，股东端永远显示旧数字
-      o.own_balance=balNum(c.ownBalance);
-      o.gift_balance=balNum(c.giftBalance);
+      // 余额只在真的改过时才推（避免旧设备/旧标签页把旧余额整体推回，覆盖刚归零的值）
+      fillBalPayload(o,c);
       return o;
     });
     // 顺序：成员、客户先落库，预约再写；否则新客户/新成员的外键会让整批同步失败
-    jobs.push(cloudUpsert("members",memberRows,"id").then(function(){return cloudUpsert("customers",custRows,"id");}).then(function(){return cloudUpsert("appointments",apptRows,"id");}));
-      jobs.push(cloudUpsert("schedule",[{id:(DB.schedule.id&&isValidUUID(DB.schedule.id))?DB.schedule.id:"00000000-0000-0000-0000-000000000001",date:DB.schedule.date||todayStr(),shift:DB.schedule.shift||"morning",start:DB.schedule.start||"09:00",end:DB.schedule.end||"20:00",updated_at:now}],"id"));
+    jobs.push(pushTable("members",memberRows,DB.members).then(function(){return pushTable("customers",custRows,DB.customers);}).then(function(){return pushTable("appointments",apptRows,DB.appointments);}));
+      jobs.push(pushTable("schedule",[{id:(DB.schedule.id&&isValidUUID(DB.schedule.id))?DB.schedule.id:"00000000-0000-0000-0000-000000000001",date:DB.schedule.date||todayStr(),shift:DB.schedule.shift||"morning",start:DB.schedule.start||"09:00",end:DB.schedule.end||"20:00",updated_at:now}],[DB.schedule]));
       // 套餐定义 / 套餐购买卡 / 退款 / 提现（云端表名全小写 packagebuys）
-      jobs.push(cloudUpsert("packages",DB.packages.filter(function(p){return !isDeletedLocal("packages",p.id)&&!(p&&p.name&&String(p.name).indexOf("__DEL__")===0);}).map(function(p){
+      var pkgRows=DB.packages.filter(function(p){return !isDeletedLocal("packages",p.id)&&!(p&&p.name&&String(p.name).indexOf("__DEL__")===0);}).map(function(p){
         var o={};
         ["id","name","items","price","priceshareholder","cost","isrent","status"].forEach(function(k){
           if(k==="priceshareholder")o.priceshareholder=(p.priceShareholder!=null)?p.priceShareholder:(p.price!=null?p.price:null);
@@ -4284,27 +4381,31 @@ function pushAll(){
           else o[k]=(p[k]!==undefined)?p[k]:null;
         });
         o.updated_at=now;return o;
-      }),"id"));
-      jobs.push(cloudUpsert("packagebuys",(DB.packageBuys||[]).filter(function(b){return b&&b.id&&!isDeletedLocal("packagebuys",b.id)&&!cloudRowNewer("packagebuys",b);}).map(function(b){
+      });
+      jobs.push(pushTable("packages",pkgRows,DB.packages));
+      var buyRows=(DB.packageBuys||[]).filter(function(b){return b&&b.id&&!isDeletedLocal("packagebuys",b.id)&&!cloudRowNewer("packagebuys",b);}).map(function(b){
         var o={id:b.id,customerid:b.customerId||null,customer_name:b.client||null,pkgid:b.pkgId||null,pkg_name:b.name||null,
           price:(b.price!=null)?+b.price:0,cost:(b.pkgCost!=null)?+b.pkgCost:0,date:b.date||null,time:b.time||null,
           isshare:!!b.isShare,remaining:b.remaining||{},totals:b.totals||{},cash:b.cash||{},refunded:!!b.refunded,
           commeach:(b.commEach!=null)?+b.commEach:0,commtotal:(b.commTotal!=null)?+b.commTotal:0,commused:(b.commUsed!=null)?+b.commUsed:0};
         o.updated_at=now;return o;
-      }),"id"));
-      jobs.push(cloudUpsert("refunds",(DB.refunds||[]).filter(function(r){return r&&r.id&&!isDeletedLocal("refunds",r.id)&&!cloudRowNewer("refunds",r);}).map(function(r){
+      });
+      jobs.push(pushTable("packagebuys",buyRows,DB.packageBuys));
+      var refRows=(DB.refunds||[]).filter(function(r){return r&&r.id&&!isDeletedLocal("refunds",r.id)&&!cloudRowNewer("refunds",r);}).map(function(r){
         var o={id:r.id,cardid:r.cardId||null,customerid:r.customerId||null,customer_name:r.customer||null,
           cardname:r.cardName||null,date:r.date||null,time:r.time||null,
           amount:(r.amount!=null)?+r.amount:0,usedamount:(r.usedAmount!=null)?+r.usedAmount:0,
           price:(r.price!=null)?+r.price:0,note:r.note||null};
         o.updated_at=now;return o;
-      }),"id"));
-      jobs.push(cloudUpsert("withdrawals",(DB.withdrawals||[]).filter(function(w){return w&&w.id&&!isDeletedLocal("withdrawals",w.id);}).map(function(w){
+      });
+      jobs.push(pushTable("refunds",refRows,DB.refunds));
+      var wdRows=(DB.withdrawals||[]).filter(function(w){return w&&w.id&&!isDeletedLocal("withdrawals",w.id);}).map(function(w){
         var o={id:w.id,customerid:w.shareId||null,customer_name:w.name||null,date:w.time||null,
           amount:(w.amount!=null)?+w.amount:0,note:w.note||null,by:w.by||null};
         o.updated_at=now;return o;
-      }),"id"));
-      jobs.push(cloudUpsert("logs",(DB.logs||[]).map(function(l){return {id:l.id,minute:l.minute||null,actor:l.actor||null,role:l.role||null,action:l.action||null,target:l.target||null,detail:l.detail||null,time:l.time||null};}),"id").catch(function(){}));
+      });
+      jobs.push(pushTable("withdrawals",wdRows,DB.withdrawals));
+      jobs.push(pushTable("logs",(DB.logs||[]).map(function(l){return {id:l.id,minute:l.minute||null,actor:l.actor||null,role:l.role||null,action:l.action||null,target:l.target||null,detail:l.detail||null,time:l.time||null};}),DB.logs).catch(function(){}));
     }else{
       // 普通用户：只可新增预约，仅上推【云端尚不存在】的本地预约（纯 insert，禁止覆盖他人预约）
       var known={};
@@ -4359,7 +4460,14 @@ function pushAll(){
           if(r.customer_id!=null&&!isValidUUID(r.customer_id))r.customer_id=null;
           r.updated_at=now;return r;
         });
-        if(cRows.length)return cloudUpsert("consumptions",cRows,"id");
+        if(cRows.length)return pushTable("consumptions",cRows,DB.consumptions).catch(function(e){
+          /* 台账与预约是两批请求：并发时台账可能先到云端，apptid 外键就会失败（整批同步报错、台账云端缺失）。
+             这里剥掉 apptid 再插一次，保证台账一定落库（本地仍保留 apptId，界面/统计不受影响）。 */
+          var m=String((e&&e.message)||"");
+          if(m.indexOf("foreign key")<0)throw e;
+          var relaxed=cRows.map(function(r){var y={};for(var k in r)y[k]=r[k];y.apptid=null;return y;});
+          return pushTable("consumptions",relaxed,DB.consumptions);
+        });
       }
     }).catch(function(e){
       cloudConnected=false;updateCloudUI();
@@ -4536,7 +4644,7 @@ function openDataDiag(){
     h+='<div style="font-size:13px;font-weight:700;margin:14px 0 8px">👥 名下客户本月消费构成（'+ym0+'）</div>';
     (DB.customers||[]).forEach(function(c){
       if(!lv1Ids[c.id])return;
-      var spent=monthSpentOf(c.id,ym0);
+      var spent=monthGrossSpentOf(c.id,ym0);
       var itemHtml="";
       (DB.consumptions||[]).forEach(function(cc){
         if(!cc)return;
@@ -4547,7 +4655,7 @@ function openDataDiag(){
       });
       itemHtml+=appts.filter(function(a){return a.customer_id===c.id&&(a.date||"").indexOf(ym0)===0&&(a.status==="done"||(a.kind==="rent"&&a.status==="returned"));}).map(function(a){
         var nm=a.serviceId?(function(){var s=serviceById(a.serviceId);return s?s.name:"项目";})():(a.serviceName||(a.items&&a.items[0]?(a.items[0].name||"套餐"):"预约"));
-        return '<div style="padding:2px 0">'+esc(a.date)+" "+esc(nm)+" <b>"+fmtMoney((+a.amount||0)+(+a.redeemValue||0))+"</b>"+(a.pkgBuyOnly?' <span class="tag tag-blue" style="font-size:10px">套餐</span>':"")+(a.kind==="direct"?' <span class="tag tag-gray" style="font-size:10px">直购</span>':"")+"</div>";
+        return '<div style="padding:2px 0">'+esc(a.date)+" "+esc(nm)+" <b>"+fmtMoney(spentGrossOfAppt(a)+(+a.redeemValue||0))+"</b>"+(a.pkgBuyOnly?' <span class="tag tag-blue" style="font-size:10px">套餐</span>':"")+(a.kind==="direct"?' <span class="tag tag-gray" style="font-size:10px">直购</span>':"")+"</div>";
       }).join("");
       h+='<div style="background:var(--bg-1);border-radius:8px;padding:8px 10px;margin-bottom:8px"><b>'+esc(c.name)+'</b>（本月 <b style="color:#16a34a">'+fmtMoney(spent)+"</b>）"+(itemHtml?itemHtml:"<div style='color:var(--text-3)'>本月无已成交消费</div>")+"</div>";
     });
@@ -4708,16 +4816,21 @@ function repairPkgFlags(){
       }
     }
   });
-  // 孤儿卡清理：套餐卡对应的直购单（同客户+同日+同时刻）已不存在 → 卡一并取消（本地+云端），未核销预拿佣金随之清 0；退款卡保留统计记录
-  /* 只在管理员端、且预约表确实拉取成功时才清理：股东端只拉到本人范围的预约，数据不全，
+  // 孤儿卡清理：套餐卡对应的直购单（同客户+同日+同时刻）已不存在、且该卡在云端也已不存在 → 判为本地残留旧卡，一并取消（本地+墓碑），未核销预拿佣金随之清 0；退款卡保留统计记录
+  /* 只在管理员端、且预约表与套餐卡表都确实拉取成功时才清理：股东端只拉到本人范围的预约，数据不全，
      会把本人真实的套餐卡误判成「孤儿」→ 卡被本地墓碑屏蔽、云端被删，股东端就再也看不到新买的卡（点数也不涨）。
-     另外新买的卡（24 小时内）一律豁免，避免刚下单还没生成直购单就被当孤儿删掉。 */
+     关键修正（2026-12-05）：以前要求「云端预约条数 > 0」才敢清理，云端预约一旦为空，这段直接跳过，
+     本地残留的旧卡就永久活着，可预拿佣金一直显示并被重新推回云端。现在改为：
+       ① 云端仍存在这张卡 → 一定是真实卡，绝不清理；
+       ② 云端已经没有这张卡 + 本地也找不到对应直购单 + 建卡超过 24 小时 → 判为本地残留，清掉。
+     新买的卡（24 小时内）一律豁免，避免刚下单还没生成直购单就被当孤儿删掉。 */
   var oriCards=[];
   var _apptPullOK=!cloudPullFail.some(function(m){return m.indexOf("appointments")===0;});
-  if(isAdmin()&&_apptPullOK&&(DB.appointments||[]).length>0){
+  if(isAdmin()&&_apptPullOK&&cloudLastPkgOK){
     var _cardCut=Date.now()-24*3600*1000;
     (DB.packageBuys||[]).forEach(function(b){
-      if(b.refunded)return;
+      if(!b||!b.id||b.refunded)return;
+      if(cloudLastPkgIds&&cloudLastPkgIds[b.id])return; // 云端仍有此卡 → 真实卡，不判孤儿
       var _ct=0;
       try{_ct=b.createdAt?new Date(b.createdAt).getTime():(new Date((b.date||"")+"T"+((b.time&&b.time.length>5?b.time:"00:00"))+":00").getTime());}catch(e){_ct=0;}
       if(_ct&&!isNaN(_ct)&&_ct>_cardCut)return; // 新卡豁免
@@ -5398,7 +5511,33 @@ function loadShareRefName(me){
   }).catch(function(){SHARE_REF_BUSY[me.referrer]=false;});
 }
 function renderShareBoard(){
-  if(!shareSess)return;
+  if(!shareSess){
+    /* 管理员视角：本页全是股东本人视角的内容，管理员留一堆空卡片只会看不到重点，直接只留一条说明 */
+    var _pg=$("page-share");
+    if(_pg){
+      var _secs=_pg.querySelectorAll(".section");
+      for(var _i=0;_i<_secs.length;_i++){ if(_secs[_i].id!=="shareAdminTip") _secs[_i].style.display="none"; }
+      var _tip=$("shareAdminTip");
+      if(!_tip){
+        _tip=document.createElement("div");_tip.id="shareAdminTip";_tip.className="section";
+        _tip.innerHTML='<div class="section-head"><div><h2>推广结算（管理员视角）</h2><div class="desc">本页是股东本人登录后看到的个人板块，管理员不需要看。要看股东端效果，请让股东用自己手机号登录。</div></div></div>'+
+          '<div class="section-body"><div class="hint" style="line-height:1.9">· 每月免费名额、股东价、单个股东单独名额：到「项目与时段 → 共享股东额度设置」<br>'+
+          '· 佣金与分红：到「统计报表」看收入，客户详情里看某位股东的团队消费与佣金<br>'+
+          '· 苗衣归还结账：到「预约列表」找对应出租单，点归还结算</div></div>';
+        _pg.insertBefore(_tip,_pg.firstChild);
+      }
+      _tip.style.display="";
+    }
+    var _e=$("shareSelfCnt");if(_e)_e.textContent="";
+    return;
+  }
+  /* 股东登录态：把管理员视角隐藏过的板块恢复回来，否则同机切账号会看到空白页 */
+  var _pgS=$("page-share");
+  if(_pgS){
+    var _tipS=$("shareAdminTip"); if(_tipS&&_tipS.parentNode) _tipS.parentNode.removeChild(_tipS);
+    var _secS=_pgS.querySelectorAll(".section");
+    for(var _k=0;_k<_secS.length;_k++) _secS[_k].style.display="";
+  }
   var me=customerById(shareSess.cid);
   if(!me){$("shareInfo").innerHTML='<div class="hint">未找到您的客户档案，请联系管理员。</div>';return;}
   if(String(me.name||"").indexOf("__DEL__")===0){
@@ -5427,7 +5566,7 @@ function renderShareBoard(){
     '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">'+
     '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:var(--primary);line-height:1.2">30%</div><div class="hint" style="margin-top:4px">推广佣金比例</div></div>'+
     '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:var(--text-1);line-height:1.2">'+fmtMoney(balNum(me.ownBalance))+'</div><div class="hint" style="margin-top:4px">我的钱包</div></div>'+
-    '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:#d97706;line-height:1.2">'+fmtMoney(balNum(me.giftBalance))+'</div><div class="hint" style="margin-top:4px">消费金</div></div>'+
+    '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:#d97706;line-height:1.2">'+fmtMoney(balNum(me.giftBalance))+'</div><div class="hint" style="margin-top:4px" title="消费金只能用于面部修复、胯部塑形两个项目，不可提现">消费金</div></div>'+
     '</div>'+
     /* 第二排：本月佣金（已扣除本月转入钱包的金额） · 累计推广佣金 · 已提现(现金) */
     '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">'+
@@ -5531,7 +5670,8 @@ function renderShareBoard(){
     lv1Html="<table><tr><th style=\"text-align:left\"><span style=\"display:inline-flex;align-items:center;gap:8px\">客户 <input id=\"shareLv1Q\" class=\"input\" style=\"width:130px;height:26px\" placeholder=\"🔍 搜索客户…\" oninput=\"renderShareBoard()\"></span></th><th style=\"text-align:center\">预约次数</th><th>最近预约</th><th style=\"text-align:right\">本月消费</th></tr>";
     lv1List.forEach(function(c){
       var tag=c.type==="shareholder"?'<span class="tag tag-warn">共享股东</span>':'<span class="tag tag-blue">普通客户</span>';
-      var mSpent=monthSpentOf(c.id,ym0);
+      var mBd=monthSpentBreakdownOf(c.id,ym0);
+      var mSpent=mBd.gross;
       var apps=(DB.appointments||[]).filter(function(a){return a.customer_id===c.id&&a.kind!=="direct"&&a.status!=="cancelled";});
       var mCnt=apps.filter(function(a){return (a.date||"").indexOf(ym0)===0;}).length;
       apps.sort(function(x,y){return ((x.date||"")+(x.time||""))<((y.date||"")+(y.time||""))?1:-1;});
@@ -5545,16 +5685,22 @@ function renderShareBoard(){
         '<div class="info"><div class="name" style="cursor:pointer;color:var(--primary);text-decoration:underline" onclick="viewCustomerDetailForShare(\''+c.id+'\')" title="点击查看该客户全部消费详情">'+esc(c.name)+" "+tag+'</div><div class="role">'+esc(c.phone||"-")+"</div></div></div></td>"+
         '<td style="text-align:center"><b>'+apps.length+'</b> 次<div class="hint">本月 '+mCnt+' 次</div></td>'+
         '<td>'+lastTxt+'</td>'+
-        '<td style="text-align:right"><b style="color:'+(mSpent>0?"#16a34a":"var(--text-2)")+'">'+fmtMoney(mSpent)+"</b></td></tr>";
+        '<td style="text-align:right"><b style="color:'+(mSpent>0?"#16a34a":"var(--text-2)")+'">'+fmtMoney(mSpent)+"</b>"+(mBd.gift>0?'<div class="hint">实收 '+fmtMoney(mBd.paid)+' + 消费金 '+fmtMoney(mBd.gift)+'</div>':"")+"</td></tr>";
     });
     lv1Html+="</table>";
   }
   // 名下客户本月总消费卡片（不受搜索过滤影响，按全量名下客户汇总）
-  var mTotal=0;
+  var mTotal=0,mGiftTotal=0;
   var allLv1=lv1IdsOf(me.id);
-  (DB.customers||[]).forEach(function(c){if(allLv1[c.id])mTotal+=monthSpentOf(c.id,ym0);});
+  (DB.customers||[]).forEach(function(c){
+    if(!allLv1[c.id])return;
+    var bd=monthSpentBreakdownOf(c.id,ym0);
+    mTotal+=bd.gross;mGiftTotal+=bd.gift;
+  });
   mTotal=Math.round(mTotal*100)/100;
+  mGiftTotal=Math.round(mGiftTotal*100)/100;
   $("shareLv1MonthTotal").textContent=fmtMoney(mTotal);
+  if($("shareLv1MonthSplit"))$("shareLv1MonthSplit").textContent="（实收 "+fmtMoney(Math.max(0,Math.round((mTotal-mGiftTotal)*100)/100))+" + 消费金 "+fmtMoney(mGiftTotal)+"）";
   $("shareLv1").innerHTML=lv1Html;
   if($("shareLv1Q"))$("shareLv1Q").value=shareQVal;
   // 7) 苗衣出租归还（本人或名下客户正在出租中）
@@ -5579,15 +5725,26 @@ function renderShareBoard(){
 }
 /* ---------- 共享股东额度（本月免费 4 次 + 累计兑换 + 本月分享名额） ---------- */
 var _sqChain=Promise.resolve(),_sqInflight={};
-function shareQuotaCall(fn,body){
+function shareQuotaCall(fn,body,opt){
   if(!cloudCfg||!cloudCfg.url)return Promise.resolve(null);
   var key=fn+"|"+JSON.stringify(body||{});
   if(_sqInflight[key])return _sqInflight[key];
   var once=function(){
     return authReq("/rest/v1/rpc/"+fn,body||{}).then(function(r){return (r&&r.ok)?r.json:null;},function(){return null;});
   };
+  // single：批量查询用，只试一次不重试（避免 N 个股东各卡 5.5 秒）；默认仍带重试
+  var single=!!(opt&&opt.single);
+  // parallel：额度管理页批量用，不进全局串行链（同源预检早已缓存，最多 3 路并发不会打爆）
+  if(opt&&opt.parallel){
+    var pp=once();
+    _sqInflight[key]=pp;
+    var clr=function(){try{delete _sqInflight[key];}catch(e){}};
+    pp.then(clr,clr);
+    return pp;
+  }
   // 串行 + 同一请求去重：避免页面加载瞬间并发多个跨域预检被网关拦掉
   var p=_sqChain.then(function(){
+    if(single)return once();
     var delays=[0,1500,4000];
     var attempt=function(i){
       return once().then(function(j){
@@ -5634,31 +5791,55 @@ function renderShareQuotaAdmin(){
   var box=$("sqList"); if(!box)return;
   var holders=(DB.customers||[]).filter(function(c){return c.type==="shareholder"&&String(c.name||"").indexOf("__DEL__")!==0;});
   if(!holders.length){box.innerHTML='<div class="hint">暂无共享股东</div>';return;}
-  box.innerHTML='<div class="hint">正在读取各股东额度…</div>';
-  Promise.all(holders.map(function(h){
-    return shareQuotaCall("share_quota_info",{p_ref:h.id}).then(function(q){return {h:h,q:q};});
-  })).then(function(rows){
-    var html='<table><tr><th>股东</th><th style="text-align:center">本月名额</th><th style="text-align:center">已领</th><th style="text-align:center">兑换余额</th><th style="text-align:center">本月免费</th><th style="text-align:center">单独名额</th><th style="text-align:right">操作</th></tr>';
-    rows.forEach(function(r){
-      var q=r.q||{},left=+q.remaining||0,used=+q.used||0,limit=+q.limit||0,bl=+q.bonus_left||0,fl=+q.free_left||0,ladj=+q.limit_adj||0;
-      html+='<tr><td>'+esc(r.h.name)+'</td>'+
-        '<td style="text-align:center"><b>'+left+'</b> / '+limit+'</td>'+
-        '<td style="text-align:center">'+used+'</td>'+
-        '<td style="text-align:center"><b style="color:#16a34a">'+bl+'</b></td>'+
-        '<td style="text-align:center">'+fl+'</td>'+
-        '<td style="text-align:center;white-space:nowrap"><input id="sql-'+r.h.id+'" type="number" min="0" step="1" style="width:62px" value="'+(ladj>0?ladj:0)+'" placeholder="0=全局"> '+
-          '<button class="btn btn-ghost btn-xs" type="button" onclick="shareQuotaLimitSet(\''+r.h.id+'\')">保存</button></td>'+
-        '<td style="text-align:right;white-space:nowrap">'+
-          '<button class="btn btn-ghost btn-xs" type="button" onclick="shareQuotaReset(\''+r.h.id+'\')">重置本月</button> '+
-          '<button class="btn btn-ghost btn-xs" type="button" onclick="shareQuotaBonus(\''+r.h.id+'\',1)">兑换 +1</button> '+
-          '<button class="btn btn-ghost btn-xs" type="button" onclick="shareQuotaBonus(\''+r.h.id+'\',-1)">兑换 -1</button>'+
-        '</td></tr>';
-    });
-    html+='</table><div class="hint" style="padding:8px 14px;line-height:1.9">「单独名额」＝给该股东本月单独定名额：填 0 跟随全局（当前全局 '+($("sqLimit")?($("sqLimit").value||"6"):"6")+' 个），填 N 则他本月就是 N 个，其他人不受影响。<br>「重置本月」＝清空该股东本月已领名额（可重新分享），不影响已核销记录与兑换次数。<br>「兑换 ±1」＝手工加减累计兑换次数，用于补发或扣回。</div>';
-    box.innerHTML=html;
-    var f=rows[0]&&rows[0].q;
-    if(f&&f.ok===true){ if($("sqLimit"))$("sqLimit").value=f.limit; if($("sqPrice"))$("sqPrice").value=f.price; }
-  });
+  // 先出表骨架，再逐行回填：9 个股东逐个查也不会白屏干等
+  box.innerHTML='<table><tr><th>股东</th><th style="text-align:center">本月名额</th><th style="text-align:center">已领</th><th style="text-align:center">兑换余额</th><th style="text-align:center">本月免费</th><th style="text-align:center">单独名额</th><th style="text-align:right">操作</th></tr>'+
+    holders.map(function(h){
+      return '<tr id="sqr-'+h.id+'"><td>'+esc(h.name)+'</td><td colspan="6" style="text-align:center;color:#98a2b3">读取中…</td></tr>';
+    }).join('')+'</table>'+
+    '<div id="sqFoot" class="hint" style="padding:8px 14px;line-height:1.9"></div>';
+  var gLim=$("sqLimit")?($("sqLimit").value||"6"):"6";
+  var first=null,queue=holders.slice(),active=0,total=holders.length,done=0;
+  var finish=function(){
+    if(done<total)return;
+    var ft=$("sqFoot");
+    if(ft)ft.innerHTML='「单独名额」＝给该股东本月单独定名额：填 0 跟随全局（当前全局 '+($("sqLimit")?($("sqLimit").value||"6"):"6")+' 个），填 N 则他本月就是 N 个，其他人不受影响。<br>「重置本月」＝清空该股东本月已领名额（可重新分享），不影响已核销记录与兑换次数。<br>「兑换 ±1」＝手工加减累计兑换次数，用于补发或扣回。';
+    if(first){ if($("sqLimit"))$("sqLimit").value=first.limit; if($("sqPrice"))$("sqPrice").value=first.price; }
+  };
+  var pump=function(){
+    while(active<3&&queue.length){
+      (function(h){
+        active++;
+        shareQuotaCall("share_quota_info",{p_ref:h.id},{single:true,parallel:true})
+          .then(function(q){return q;}).catch(function(){return null;})
+          .then(function(q){
+            var tr=$("sqr-"+h.id);
+            if(tr)tr.innerHTML=sqAdminRowHtml(h,q,gLim);
+            if(!first&&q&&q.ok===true)first=q;
+            active--;done++;pump();finish();
+          });
+      })(queue.shift());
+    }
+  };
+  pump();
+}
+function sqAdminRowHtml(h,q,gLim){
+  var nameCell='<td>'+esc(h.name)+'</td>';
+  if(!q||typeof q!=="object"||q.ok===false){
+    return nameCell+'<td colspan="6" style="text-align:center;color:#dc2626">读取失败 <a href="javascript:;" onclick="renderShareQuotaAdmin()" style="color:var(--primary);font-weight:700">点这里重试</a></td>';
+  }
+  var left=+q.remaining||0,used=+q.used||0,limit=+q.limit||0,bl=+q.bonus_left||0,fl=+q.free_left||0,ladj=+q.limit_adj||0;
+  return nameCell+
+    '<td style="text-align:center"><b>'+left+'</b> / '+limit+'</td>'+
+    '<td style="text-align:center">'+used+'</td>'+
+    '<td style="text-align:center"><b style="color:#16a34a">'+bl+'</b></td>'+
+    '<td style="text-align:center">'+fl+'</td>'+
+    '<td style="text-align:center;white-space:nowrap"><input id="sql-'+h.id+'" type="number" min="0" step="1" style="width:62px" value="'+(ladj>0?ladj:0)+'" placeholder="0=全局"> '+
+      '<button class="btn btn-ghost btn-xs" type="button" onclick="shareQuotaLimitSet(\''+h.id+'\')">保存</button></td>'+
+    '<td style="text-align:right;white-space:nowrap">'+
+      '<button class="btn btn-ghost btn-xs" type="button" onclick="shareQuotaReset(\''+h.id+'\')">重置本月</button> '+
+      '<button class="btn btn-ghost btn-xs" type="button" onclick="shareQuotaBonus(\''+h.id+'\',1)">兑换 +1</button> '+
+      '<button class="btn btn-ghost btn-xs" type="button" onclick="shareQuotaBonus(\''+h.id+'\',-1)">兑换 -1</button>'+
+    '</td>';
 }
 function saveShareQuotaCfg(){
   var lim=parseInt($("sqLimit").value,10); if(isNaN(lim)||lim<0)lim=6;
@@ -6804,40 +6985,50 @@ function renderReports(){
   var R=rpRange(),today=todayStr();
   var appts=DB.appointments.filter(function(a){return a.date>=R.s&&a.date<=R.e;});
   // ---- 收入 / 利润 ----
-  var paid=appts.filter(isPaidAppt);
+  var paid=appts.filter(function(a){
+    if(isPaidAppt(a))return true;
+    // 纯套餐核销单：金额 0、只有核销确认实收，也要计入营收（与奖金池同口径）
+    return (+a.redeemValue||0)>0&&(a.status==="done"||(a.kind==="rent"&&a.status==="returned"));
+  });
   /* 已删除预约、但台账仍在的结算记录：照常计入统计，保证「删预约不影响统计报表」 */
   var orphanCon=(DB.consumptions||[]).filter(function(c){
     if(!c.apptId||c.kind==="buy")return false;
     return !DB.appointments.some(function(a){return a.id===c.apptId;});
   });
   var paidCount=paid.length+orphanCon.length;
-  var income=paid.reduce(function(s,a){return s+(+a.amount||0);},0)+orphanCon.reduce(function(s,c){return s+(+c.amount||0);},0);
-  var cost=paid.reduce(function(s,a){return s+apptProfit(a).cost;},0)+orphanCon.reduce(function(s,c){return s+(+c.cost||0);},0);
+  var income=paid.reduce(function(s,a){return s+promoOrderValue(a);},0)+orphanCon.reduce(function(s,c){return s+(+c.amount||0);},0);
+  var cost=paid.reduce(function(s,a){return s+(promoOrderValue(a)>0?promoOrderCost(a):0);},0)+orphanCon.reduce(function(s,c){return s+(+c.cost||0);},0);
+  /* 2026-12-05 口径统一：确认营收 = 实收（剔除消费金）+ 核销确认实收；售卡预存不计，等核销再确认。
+     这样报表毛利与奖金池毛利、佣金计提基数完全一致，不再出现三个数打架。 */
   // 佣金：范围内已收款记录逐条核算——客户为某推广伙伴直推客户时，按固定 30% 计提
   var commission=calcCommission(paid);
   var profit=Math.round((income-cost-commission)*100)/100;
-  // 当日营收：今日已收款合计（普通预约按预约日，出租单按归还日）
+  // 当日营收：今日确认营收（实收 + 核销确认；普通预约按预约日，出租单按归还日）
   var todayInc=DB.appointments.reduce(function(s,a){
-    if(!isPaidAppt(a))return s;
+    var counted=isPaidAppt(a)||((+a.redeemValue||0)>0&&(a.status==="done"||(a.kind==="rent"&&a.status==="returned")));
+    if(!counted)return s;
     var ds=(a.kind==="rent"?((a.returnedAt||"").slice(0,10)):(a.date||""));
-    return ds===today?s+(+a.amount||0):s;
+    return ds===today?s+promoOrderValue(a):s;
   },0)+orphanCon.reduce(function(s,c){return (c.date===today)?s+(+c.amount||0):s;},0);
   var mStart=R.s.slice(0,7)+"-01";
   var mo=DB.appointments.filter(function(a){return a.date>=mStart&&a.date<=today;});
-  var moPaid=mo.filter(isPaidAppt);
+  var moPaid=mo.filter(function(a){
+    if(isPaidAppt(a))return true;
+    return (+a.redeemValue||0)>0&&(a.status==="done"||(a.kind==="rent"&&a.status==="returned"));
+  });
   var moOrphan=orphanCon.filter(function(c){return (c.date||"")>=mStart&&(c.date||"")<=today;});
-  var moInc=moPaid.reduce(function(s,a){return s+(+a.amount||0);},0)+moOrphan.reduce(function(s,c){return s+(+c.amount||0);},0);
-  var moCost=moPaid.reduce(function(s,a){return s+apptProfit(a).cost;},0)+moOrphan.reduce(function(s,c){return s+(+c.cost||0);},0);
+  var moInc=moPaid.reduce(function(s,a){return s+promoOrderValue(a);},0)+moOrphan.reduce(function(s,c){return s+(+c.amount||0);},0);
+  var moCost=moPaid.reduce(function(s,a){return s+(promoOrderValue(a)>0?promoOrderCost(a):0);},0)+moOrphan.reduce(function(s,c){return s+(+c.cost||0);},0);
   var moProf=Math.round((moInc-moCost-calcCommission(moPaid))*100)/100;
   var pmd=prevMonthDays(),pmPrev=DB.appointments.filter(function(a){return a.date>=pmd.s&&a.date<=pmd.e;});
-  var pmInc=pmPrev.reduce(function(s,a){return s+(isPaidAppt(a)?(+a.amount||0):0);},0);
+  var pmInc=pmPrev.reduce(function(s,a){return s+(isPaidAppt(a)?promoOrderValue(a):0);},0);
   // ---- 套餐卡退款（统计内保留，退款明细入账） ----
   var refunds=(DB.refunds||[]).filter(function(r){return r.date>=R.s&&r.date<=R.e;});
   var refundTotal=refunds.reduce(function(s,r){return s+(+r.amount||0);},0);
   $("rpIncome").innerHTML=
-    '<div class="stat"><div class="label">'+R.label+'总收入</div><div class="value" style="font-size:24px">'+fmtMoney(income)+'</div><div class="sub">已收款 '+paidCount+" 单</div></div>"+
+    '<div class="stat"><div class="label">'+R.label+'总收入</div><div class="value" style="font-size:24px">'+fmtMoney(income)+'</div><div class="sub">已收款 '+paidCount+" 单 · 实收+核销确认（不含消费金、不含售卡预存）</div></div>"+
     '<div class="stat"><div class="label">'+R.label+'总利润</div><div class="value" style="font-size:24px;color:var(--ok)">'+fmtMoney(profit)+'</div><div class="sub">营收 '+fmtMoney(income)+" · 成本 "+fmtMoney(cost)+" · 佣金 "+fmtMoney(commission)+"</div></div>"+
-    '<div class="stat"><div class="label">当日营收额（今日已收款）</div><div class="value" style="font-size:24px">'+fmtMoney(todayInc)+'</div><div class="sub">截止当前时刻的今日收款合计</div></div>'+
+    '<div class="stat"><div class="label">当日营收额（今日确认）</div><div class="value" style="font-size:24px">'+fmtMoney(todayInc)+'</div><div class="sub">今日实收 + 核销确认（不含消费金/售卡预存）</div></div>'+
     '<div class="stat"><div class="label">本月累计（截至今日）</div><div class="value" style="font-size:24px">'+fmtMoney(moInc)+'</div><div class="sub">本月利润 '+fmtMoney(moProf)+" · 上月 "+fmtMoney(pmInc)+"</div></div>"+
     '<div class="stat"><div class="label">'+R.label+'预约量</div><div class="value" style="font-size:24px">'+appts.length+' 单</div><div class="sub">未收款 '+appts.filter(function(a){return a.status!=="cancelled"&&!isPaidAppt(a);}).length+" 单</div></div>"+
     '<div class="stat"><div class="label">'+R.label+'套餐退款</div><div class="value" style="font-size:24px;color:var(--danger)">-'+fmtMoney(refundTotal)+'</div><div class="sub">退款 '+refunds.length+" 笔 · 净收入 "+fmtMoney(Math.max(0,income-refundTotal))+"</div></div>";
@@ -6845,8 +7036,8 @@ function renderReports(){
   var mrows=DB.members.filter(function(m){return String(m.name||"").indexOf("__DEL__")!==0;}).map(function(m){
     var list=appts.filter(function(a){return a.memberId===m.id&&a.status!=="cancelled";});
     var done=list.filter(isPaidAppt);
-    var inc=done.reduce(function(s,a){return s+(+a.amount||0);},0);
-    var prof=done.reduce(function(s,a){return s+apptProfit(a).profit;},0);
+    var inc=done.reduce(function(s,a){return s+promoOrderValue(a);},0);
+    var prof=done.reduce(function(s,a){return s+Math.max(0,promoR2(promoOrderValue(a)-promoOrderCost(a)));},0);
     return {m:m,list:list.length,done:done.length,inc:inc,prof:prof};
   }).sort(function(a,b){return b.inc-a.inc;});
   $("rpMembers").innerHTML=mrows.length?
@@ -6896,13 +7087,21 @@ function promoIsPkgBuy(a){
   if(a.kind==="direct"&&!((+a.commEarned||0)>0)&&(a.items||[]).some(function(i){return i.kind==="pkg";}))return true;
   return false;
 }
-/* 计入“实收”的订单金额：服务单=实收+核销价值；套餐购买单不计（营收按核销确认） */
+/* 计入“实收”的订单金额：服务单=实收+核销价值；套餐购买单不计（营收按核销确认）
+   2026-12-05：消费金抵扣的金额不是真金，不计佣金、不计奖金池，从计提基数里剔除 */
 function promoOrderValue(a){
   if(promoIsPkgBuy(a))return 0;
   if(!isPaidAppt(a)&&!((+a.redeemValue||0)>0))return 0;
-  return promoR2((+a.amount||0)+(+a.redeemValue||0));
+  var pay=Math.max(0,promoR2((+a.amount||0)-promoGiftUsedOf(a)));
+  return promoR2(pay+(+a.redeemValue||0));
 }
-function promoOrderCost(a){var p=apptProfit(a);return promoR2(p.cost);}
+/* 计提用的成本：消费金抵扣的那部分金额同样不承担成本（否则会被算成亏损，压掉佣金） */
+function promoOrderCost(a){
+  var p=apptProfit(a),cost=promoR2(p.cost);
+  var amt=+a.amount||0,g=promoGiftUsedOf(a);
+  if(!promoIsPkgBuy(a)&&amt>0&&g>0)cost=promoR2(cost*Math.max(0,amt-g)/amt);
+  return cost;
+}
 /* 是否属于该推广伙伴的直推客户订单（本人自消费不算，也不向上找上级 → 无间推） */
 function promoIsDirect(a,pid){
   if(!a||!a.customer_id||a.customer_id===pid)return false;
@@ -6981,7 +7180,18 @@ function promoDirectPointsOf(pid,ym){
   var n=Math.floor(perf/PROMO.selfDirectStep);
   return promoR2(n*promoMultOf(perf));
 }
-function promoSelfSpendOf(pid,ym){return promoR2(monthSpentOf(pid,ym));}
+function promoSelfSpendOf(pid,ym){
+  /* 2026-12-05：消费金抵扣的部分不算真金消费，计点基数里扣掉（消费额展示仍用实额） */
+  ym=ym||curYm();
+  var g=0;
+  (DB.appointments||[]).forEach(function(a){
+    if(a.customer_id!==pid)return;
+    if((a.date||"").indexOf(ym)!==0)return;
+    if((a.status||"")==="cancelled")return;
+    g+=promoGiftUsedOf(a);
+  });
+  return promoR2(Math.max(0,monthSpentOf(pid,ym)-g));
+}
 /* 本人自消费点：每满 50 元 1 点，固定倍率 */
 function promoSelfPointsOf(pid,ym){return promoR2(Math.floor(promoSelfSpendOf(pid,ym)/PROMO.selfStep));}
 function promoPoolOf(ym){
@@ -7173,7 +7383,7 @@ function renderSharePromo(me,ym){
       '<div style="display:flex;gap:10px;flex-wrap:wrap">'+
       '<div style="flex:1;min-width:130px;background:var(--bg-1);border-radius:10px;padding:10px"><div class="hint"'+((function(){var s=promoGiftExpireStr(me);return s?' title="注册日+90天，有效期至 '+s+'"':'';})())+'>注册赠送点 · 90 天</div><div style="font-size:20px;font-weight:800">'+giftPts.toFixed(1)+' 点</div></div>'+
       '<div style="flex:1;min-width:130px;background:var(--bg-1);border-radius:10px;padding:10px"><div class="hint">当月有效点</div><div style="font-size:20px;font-weight:800;color:var(--primary)">'+dptPts.toFixed(1)+' 点</div></div>'+
-      '<div style="flex:1;min-width:130px;background:var(--bg-1);border-radius:10px;padding:10px"><div class="hint">本月自消费额</div><div style="font-size:20px;font-weight:800">'+fmtMoney(selfSpend)+'</div></div>'+
+      '<div style="flex:1;min-width:130px;background:var(--bg-1);border-radius:10px;padding:10px"><div class="hint" title="已扣除消费金抵扣部分，消费金不计自消费点">本月自消费额（不含消费金）</div><div style="font-size:20px;font-weight:800">'+fmtMoney(selfSpend)+'</div></div>'+
       '<div style="flex:1;min-width:130px;background:var(--bg-1);border-radius:10px;padding:10px"><div class="hint">本人自消费分红点</div><div style="font-size:20px;font-weight:800">'+sptPts.toFixed(1)+' 点</div></div>'+
       '</div>'+
       '<div style="margin-top:10px;background:linear-gradient(135deg,#f0fdf4,#dcfce7);border:1px solid #bbf7d0;border-radius:10px;padding:12px">'+
@@ -7216,7 +7426,7 @@ function renderPromoAdmin(){
       '<div style="flex:1;min-width:120px;background:var(--bg-1);border-radius:10px;padding:12px;text-align:center"><div style="font-size:24px;font-weight:800;color:var(--text-3)">'+fmtMoney(pool.cost)+'</div><div class="hint">本月成本（含核销项目）</div></div>'+
       '<div style="flex:1;min-width:120px;background:var(--bg-1);border-radius:10px;padding:12px;text-align:center"><div style="font-size:24px;font-weight:800">'+fmtMoney(pool.gross)+'</div><div class="hint">本月毛利（实收−成本）</div></div>'+
       '<div style="flex:1;min-width:120px;background:var(--bg-1);border-radius:10px;padding:12px;text-align:center"><div style="font-size:24px;font-weight:800;color:#16a34a">'+fmtMoney(pool.pool)+'</div><div class="hint">奖金池（毛利×20%）</div></div>'+
-      '</div><div class="hint" style="margin-top:10px">口径：佣金 30%（实收−成本）。售卡时按（套餐价−套餐成本）×30% 全额锁进该股东「预拿佣金」，不计本月；客户每核销一次，按本次（核销实收−成本）×30% 从预拿里减出，计入本月佣金与累计推广佣金；非套餐成交当场计入本月。奖金池 ＝（实收−成本）×20%；本人自消费不进直推档位；不存在间推/下线/团队层级。</div>';
+      '</div><div class="hint" style="margin-top:10px">口径：佣金 30%（实收−成本）；消费金抵扣的金额不算实收，也不摊成本，不计佣金、不计奖金池。售卡时按（套餐价−套餐成本）×30% 全额锁进该股东「预拿佣金」，不计本月；客户每核销一次，按本次（核销实收−成本）×30% 从预拿里减出，计入本月佣金与累计推广佣金；非套餐成交当场计入本月。奖金池 ＝（实收−成本）×20%；本人自消费不进直推档位；不存在间推/下线/团队层级。</div>';
   }
   var flat=[];
   all.forEach(function(r){r.fees.rows.forEach(function(x){
@@ -7254,7 +7464,7 @@ function renderPromoAdmin(){
   var pq=($("promoPointsQ")?($("promoPointsQ").value||""):"").trim().toLowerCase();
   var pList=pq?poolAll.filter(function(r){return ((r.p.name||"")+" "+(r.p.phone||"")).toLowerCase().indexOf(pq)>=0;}):poolAll;
   if(tb){
-    tb.innerHTML='<table><tr><th>推广伙伴</th><th>本月直推业绩</th><th>档位</th><th style="text-align:center">注册赠送点</th><th style="text-align:center">直推点</th><th style="text-align:right">本月自消费额</th><th style="text-align:center">自消费点</th><th style="text-align:center">有效点</th></tr>'+
+    tb.innerHTML='<table><tr><th>推广伙伴</th><th>本月直推业绩</th><th>档位</th><th style="text-align:center">注册赠送点</th><th style="text-align:center">直推点</th><th style="text-align:right">本月自消费额<div class="hint" style="font-weight:400">不含消费金</div></th><th style="text-align:center">自消费点</th><th style="text-align:center">有效点</th></tr>'+
       (pList.length?pList.map(function(r){
         var inc=r.inc;
         return '<tr><td><b>'+esc(r.p.name)+'</b><div class="hint">'+esc(r.p.phone||"")+'</div></td>'+
@@ -7344,10 +7554,11 @@ function calcCommission(list){
     if(!sh||sh.type!=="shareholder")return;
     if((+a.commEarned||0)>0){c+=+a.commEarned||0;return;} // 套餐核销单：本次释放的预拿佣金＝本次（核销实收−成本）×30%，计入本月佣金
     if(promoIsPkgBuy(a))return; // 售卡单：佣金只锁进预拿，不进本月佣金
-    var p=apptProfit(a);
-    if(p.amount<=0)return;
+    var pv=promoOrderValue(a);
+    if(pv<=0)return;
     var com=commissionOf(sh.id,(a.date||"").slice(0,7));
-    if(com&&com.ratio>0)c+=Math.round(p.profit*com.ratio*100)/100;
+    var pf=Math.max(0,promoR2(pv-promoOrderCost(a))); // 与奖金池/股东端口径一致：剔除消费金
+    if(com&&com.ratio>0)c+=Math.round(pf*com.ratio*100)/100;
   }
   list.forEach(acc);
   // 套餐核销单（金额 0、只有核销价值）：核销一次释放一次预拿佣金
@@ -7409,8 +7620,10 @@ function commissionOf(shareId,ym){
       return;
     }
     if(!cid||!lv1Ids[cid])return;
-    var p=apptProfit(a);
-    profitSum+=p.profit;
+    if(promoIsPkgBuy(a))return; // 售卡只锁「预拿佣金」，不进本月佣金（核销再释放）
+    var pv=promoOrderValue(a);
+    if(pv<=0)return;
+    profitSum+=Math.max(0,promoR2(pv-promoOrderCost(a))); // 已剔除消费金、成本按比例摊（与 promoFeesOf 同口径）
     lv1Count++;
   });
   var ratio=PROMO.feeRate;
@@ -7580,38 +7793,49 @@ function walletDeduct(cid,amount,reason){
   balLog(c,"消费抵扣","支出 "+fmtMoney(balNum(gift+own))+"（我的钱包 "+fmtMoney(own)+" + 消费金 "+fmtMoney(gift)+"） · "+(reason||"结账")+" · 钱包 "+fmtMoney(_b.own)+"→"+fmtMoney(c.ownBalance)+"｜消费金 "+fmtMoney(_b.gift)+"→"+fmtMoney(c.giftBalance));
   return {gift:balNum(gift),own:balNum(own),left:balNum(amount)};
 }
-/* ===== 结算自动抵扣（2026-12-03 新规则）=====
+/* 消费金可用项目白名单（2026-12-05 规则）：只有这两个项目能花消费金 */
+var GIFT_PAY_SV=["面部修复","胯部塑形"];
+function giftPayNameOk(name){
+  var n=String(name||"").replace(/\s/g,"");
+  if(!n)return false;
+  for(var i=0;i<GIFT_PAY_SV.length;i++){if(n.indexOf(GIFT_PAY_SV[i])>=0)return true;}
+  return false;
+}
+function giftPayAllowed(sv){return !!sv&&giftPayNameOk(sv.name);}
+/* ===== 结算自动抵扣（2026-12-05 新规则，取消 80/20）=====
    无套餐卡时按顺序自动扣：
-   1) 钱包、消费金都没钱 → 全额现场收款（不动余额）
-   2) 只有一方有钱 → 先扣这一方，扣完不够的部分现场收款
-   3) 两方都有钱 → 我的钱包扣 80%、消费金扣 20%；任一方不足由另一方补足，仍不够现场收款
+   1) 先扣「我的钱包」，能扣多少扣多少；
+   2) 钱包扣完仍不够，且本单项目在消费金白名单（面部修复 / 胯部塑形）内 → 再从消费金补扣；
+   3) 还差的部分现场收款。
+   不在白名单的项目，消费金一分不动（余额只走钱包）。
+   消费金抵扣的金额不计入佣金与奖金池（见 promoGiftUsedOf）。
    有套餐卡核销的单不进这里（卡核销不收款）。 */
-/* 只算不扣：根据客户余额与本单金额，算出「我的钱包 / 消费金 / 现场收现」各多少。
-   规则：两边都有钱 → 钱包 80% + 消费金 20%（按本单金额拆），任一方不足由另一方补；
-   只有一方有钱 → 先用这一方；两边都没钱 → 全额现场收。 */
-function calcSplitPreview(c,amount){
-  var res={own:0,gift:0,cash:0,split:false};
+/* 只算不扣：允许消费金时「钱包→消费金→现场收」，不允许时「钱包→现场收」 */
+function calcSplitPreview(c,amount,allowGift){
+  var res={own:0,gift:0,cash:0,split:false,allowGift:!!allowGift};
   amount=balNum(amount);
   if(!c||amount<=0){res.cash=amount;return res;}
   var w=custWallet(c);
-  if(balNum(w.own+w.gift)<=0){res.cash=amount;return res;}
-  var needOwn=0,needGift=0;
-  if(w.own>0&&w.gift>0){
-    needOwn=balNum(amount*0.8);
-    needGift=balNum(amount-needOwn);
-    res.split=true;
-  }else if(w.own>0){needOwn=amount;}
-  else{needGift=amount;}
-  var own=Math.min(w.own,needOwn),gift=Math.min(w.gift,needGift);
-  var left=balNum(amount-own-gift);
-  if(left>0&&balNum(w.own-own)>0){var a1=Math.min(balNum(w.own-own),left);own=balNum(own+a1);left=balNum(left-a1);}
-  if(left>0&&balNum(w.gift-gift)>0){var a2=Math.min(balNum(w.gift-gift),left);gift=balNum(gift+a2);left=balNum(left-a2);}
-  res.own=own;res.gift=gift;res.cash=left;
+  var own=Math.min(w.own,amount);
+  var left=balNum(amount-own);
+  var gift=0;
+  if(left>0&&allowGift){gift=Math.min(w.gift,left);left=balNum(left-gift);}
+  res.own=balNum(own);res.gift=balNum(gift);res.cash=left;
   return res;
 }
-function settleSplitDeduct(cid,amount,reason){
+/* 本单用了多少消费金：本地有 giftUsed 用它，否则从结账备注里解析（跨设备/历史单靠这个兜底） */
+function promoGiftUsedOf(a){
+  if(!a)return 0;
+  var amt=+a.amount||0;
+  if(a.giftUsed!=null)return Math.max(0,+a.giftUsed||0);
+  var m=String(a.note||"").replace(/\u00a5|¥|￥/g,"￥").match(/余额抵扣（我的钱包\s*￥([\d.,]+)\s*\+\s*消费金\s*￥([\d.,]+)）/);
+  if(!m)return 0;
+  var v=parseFloat(String(m[2]).replace(/,/g,""))||0;
+  return Math.max(0,v);
+}
+function settleSplitDeduct(cid,amount,reason,allowGift){
   var c=customerById(cid);
-  var res=calcSplitPreview(c,amount);
+  var res=calcSplitPreview(c,amount,allowGift);
   amount=balNum(amount);
   if(!c||amount<=0)return res;
   if(res.own<=0&&res.gift<=0){res.cash=amount;return res;}
@@ -7641,7 +7865,7 @@ function openBalanceModal(cid,mode){
   }else{
     $("balanceTitle").textContent=mode==="own"?"修改我的钱包":"消费金";
     $("balanceCurrent").textContent="当前"+(mode==="own"?"我的钱包":"消费金")+"："+fmtMoney(mode==="own"?w.own:w.gift);
-    $("balanceHint").textContent=mode==="own"?"「我的钱包」= 客户充值的钱，可退；消费时先扣钱包，钱包不够再扣消费金。":"消费金只能到店消费抵扣，不可提现、不参与退款。";
+    $("balanceHint").textContent=mode==="own"?"「我的钱包」= 客户充值的钱，可退；消费时先扣钱包，钱包不够再扣消费金。":"消费金只能到店消费抵扣（限面部修复、胯部塑形两个项目），不可提现、不参与退款，抵扣部分不计佣金和奖金池。";
     $("balanceInput").value=String(mode==="own"?w.own:w.gift);
   }
   renderBalanceHistory(c);
@@ -7967,7 +8191,7 @@ function cloudOps_pushCustomer(c){
     else if(k==="login_pwd_plain")o.login_pwd_plain=(c.login_pwd_plain==null)?"":c.login_pwd_plain;
     else o[k]=(c[k]!==undefined)?c[k]:null;
   });
-  o.own_balance=balNum(c.ownBalance);o.gift_balance=balNum(c.giftBalance);
+  fillBalPayload(o,c);
   o.updated_at=new Date().toISOString();
   cloudUpsert("customers",[o],"id").catch(function(){});
 }
@@ -8128,6 +8352,11 @@ function saveMember(){
   if(!canEdit()){toast("无权限操作成员档案","err");return;}
   var name=$("mName").value.trim();
   if(!name){toast("请填写成员姓名","err");return;}
+  // 只在「新增」或「名字改了」时查重；老库里已有的同名成员，改其他信息不能被卡住
+  var _self=editingMemberId?memberById(editingMemberId):null;
+  var _nameChanged=!_self||String(_self.name||"").trim()!==name;
+  var dup=_nameChanged&&(DB.members||[]).some(function(x){return x.id!==editingMemberId&&String(x.name||"").trim()===name;});
+  if(dup){toast("已有同名成员「"+name+"」：请换个名字区分，或直接在列表里编辑他","err");return;}
   var color=selColor("mColorRow");
   if(editingMemberId){
     var m=memberById(editingMemberId);
@@ -8172,11 +8401,11 @@ function renderServices(){
       ('<button class="btn btn-ghost btn-xs" type="button" onclick="openServiceModal(\''+s.id+'\')">编辑</button>'+
        '<button class="btn btn-ghost-danger btn-xs" type="button" onclick="delService(\''+s.id+'\')">删除</button>'):"";
     html+="<tr><td><b>"+esc(s.name)+"</b></td>"+
-      '<td>'+(rent?'<span class="tag tag-warn">出租 · '+Math.max(1,parseInt(s.rentDays,10)||1)+"天</span>":'<span class="tag tag-blue">预约制 · '+s.duration+"分钟</span>")+"</td>"+
+      '<td>'+(rent?'<span class="tag tag-warn">出租 · '+Math.max(1,parseInt(s.rentDays,10)||1)+" 天</span>":'<span class="tag tag-blue">预约制 · '+(parseInt(s.duration,10)>0?parseInt(s.duration,10)+"分钟":"未设时长")+"</span>")+"</td>"+
       "<td>"+fmtMoney(s.price)+"</td>"+
       '<td>'+(s.priceShareholder!=null&&+s.priceShareholder!==+s.price?fmtMoney(s.priceShareholder):'<span class="hint">同普通价</span>')+"</td>"+
       '<td><span class="hint">'+(s.cost?fmtMoney(s.cost):"0 元")+"</span></td>"+
-      '<td><span class="color-swatch" style="background:'+s.color+';cursor:default"></span></td>'+
+      '<td><span class="color-swatch" style="background:'+(s.color||"#6b7280")+';cursor:default"></span></td>'+
       '<td><span class="tag tag-blue">'+cnt+"</span></td>"+
       '<td><div class="row-actions">'+acts+"</div></td></tr>";
   });
@@ -8402,7 +8631,7 @@ function openApptModal(id){
   })();
   refreshApptTimeDisabled();
   var so=$("aService");
-  so.innerHTML='<option value="">（不指定）</option>'+DB.services.filter(function(s){return !s.isRent&&String(s.name||"").indexOf("__DEL__")!==0;}).map(function(s){return '<option value="'+s.id+'">'+esc(s.name)+"（"+s.duration+" 分钟）</option>";}).join("");
+  so.innerHTML='<option value="">（不指定）</option>'+DB.services.filter(function(s){return !s.isRent&&String(s.name||"").indexOf("__DEL__")!==0;}).map(function(s){return '<option value="'+s.id+'">'+esc(s.name)+"（"+(parseInt(s.duration,10)>0?parseInt(s.duration,10)+" 分钟":"未设时长")+"）</option>";}).join("");
   so.value=a?a.serviceId||"":"";
   var mo=$("aMember");
   mo.innerHTML='<option value="">（不指定）</option>'+DB.members.filter(function(m){return String(m.name||"").indexOf("__DEL__")!==0;}).map(function(m){return '<option value="'+m.id+'">'+esc(m.name)+(m.status==="leave"?"（休假）":"")+"</option>";}).join("");
@@ -8725,6 +8954,10 @@ function pkgPendingCommOf(shId){
     if(owner!==shId)return;
     var each=pkgCommEachOf(b);
     if(each<=0)return;
+    // 卡已全部核销完（剩余次数全为 0）→ 预拿佣金必须归 0，防止 commUsed 没跟上时残留一串"账上佣金"
+    var _rem=0,_remKeys=0;
+    for(var _rk in (b.remaining||{})){_remKeys++;if(+b.remaining[_rk]>0)_rem+=1;}
+    if(_remKeys>0&&_rem===0)return;
     if(b.commTotal!=null&&b.commUsed!=null){
       // 正确口径：可预拿 = 卡总佣金 − 已核销佣金（每核销一次扣一次，避免逐次四舍五入累积误差）
       s+=Math.max(0,Math.round(((+b.commTotal)-(+b.commUsed))*100)/100);
@@ -8755,7 +8988,7 @@ function pushPkgCards(ids){
     cloudUpsert("packagebuys",rows,"id").catch(function(e){toast("套餐卡云端同步失败："+(e&&e.message?e.message:e),"err");});
   }catch(e){}
 }
-var PAY_METHODS={cash:"现金",wechat:"微信",alipay:"支付宝",card:"银行卡",wallet:"钱包余额",other:"其他",free:"免费"};
+var PAY_METHODS={cash:"现金",wechat:"微信",alipay:"支付宝",card:"银行卡",wallet:"钱包余额",other:"其他",free:"免费",pkg:"套餐核销"};
 function custOfAppt(a){
   var cust=a.customer_id?customerById(a.customer_id):null;
   if(!cust&&a.client)cust=(DB.customers||[]).find(function(c){return c.name===a.client;})||null;
@@ -8812,7 +9045,7 @@ function openCheckout(id){
       opts.push({k:"pkg:"+b.id,t:"🎫 套餐卡核销"+(i===0?"（按原来规则）":""),d:esc(b.name)+" 剩余 "+b.remaining[sv.id]+" "+(sv.isRent?"天":"次")+" · 不收款，余额不动"});
     });
     if(cust&&balNum(w.own+w.gift)>0){
-      opts.push({k:"balance",t:"我的钱包 + 消费金抵扣",d:"钱包 "+fmtMoney(w.own)+" ｜ 消费金 "+fmtMoney(w.gift)+" · 按本单 80%/20% 扣，不够的现场补现金"});
+      opts.push({k:"balance",t:"我的钱包 + 消费金抵扣",d:"钱包 "+fmtMoney(w.own)+" ｜ 消费金 "+fmtMoney(w.gift)+" · 先扣钱包，钱包不够再扣消费金（仅面部修复/胯部塑形可用），不够的现场补现金"});
     }else{
       opts.push({k:"balance",t:"我的钱包 + 消费金抵扣",d:balNum(w.own+w.gift)<=0?"当前钱包和消费金都是 0，不能抵扣":"",dis:true});
     }
@@ -8946,10 +9179,10 @@ function updateCoPreview(){
   }else if(!cust){
     h+='<div style="font-weight:600">散客（无余额档案）</div><div>现场应收 <b style="font-size:15px">'+fmtMoney(amt)+'</b>（'+(PAY_METHODS[method]||method||"未选方式")+'）</div>';
   }else{
-    var w=custWallet(cust),p=calcSplitPreview(cust,amt);
-    h+='<div style="color:var(--text-2)">我的钱包 <b>'+fmtMoney(w.own)+'</b> ｜ 消费金 <b>'+fmtMoney(w.gift)+'</b></div>';
+    var w=custWallet(cust),p=calcSplitPreview(cust,amt,giftPayAllowed(sv));
+    h+='<div style="color:var(--text-2)">我的钱包 <b>'+fmtMoney(w.own)+'</b> ｜ 消费金 <b>'+fmtMoney(w.gift)+'</b>'+(w.gift>0&&!giftPayAllowed(sv)?' <span style="color:var(--text-3)">（本项目不可用消费金）</span>':'')+'</div>';
     if(balNum(p.own+p.gift)>0){
-      h+='<div style="margin-top:4px">本次扣：我的钱包 <b>'+fmtMoney(p.own)+'</b> + 消费金 <b>'+fmtMoney(p.gift)+'</b>'+(p.split?' <span style="color:var(--text-3)">（80% / 20%）</span>':'')+'</div>';
+      h+='<div style="margin-top:4px">本次扣：我的钱包 <b>'+fmtMoney(p.own)+'</b>'+(p.gift>0?' + 消费金 <b>'+fmtMoney(p.gift)+'</b>':'')+' <span style="color:var(--text-3)">（先扣钱包，钱包不够再扣消费金）</span></div>';
     }
     if(balNum(p.cash)>0){
       var _cashLbl=(!method||method==="wallet")?"现金":(PAY_METHODS[method]||method);
@@ -8968,7 +9201,7 @@ function onCoPickPkg(cardId){
   var card=(DB.packageBuys||[]).find(function(b){return b.id===cardId;});
   var tip=$("coTip");
   if(!cardId){
-    if(tip)tip.innerHTML="不使用套餐卡：按金额收款（余额按 80%/20% 自动抵扣，不够现场补）";
+    if(tip)tip.innerHTML="不使用套餐卡：按金额收款（先扣我的钱包，钱包不够再扣消费金，仅面部修复/胯部塑形可用；还不够现场补）";
     $("coAmount").disabled=false;
     if(balNum(coBaseAmt)>0)$("coAmount").value=coBaseAmt;
     updateCoPreview();
@@ -8999,18 +9232,19 @@ function saveCheckout(){
     if(_willRedeem)amt=0;
     if(!isGift&&!_willRedeem&&(coShareFreeMode==="free"||coShareFreeMode==="bonus"))amt=0;
     var _walletPay=null;
-    /* 无套餐卡核销、金额>0：按新规则自动扣「我的钱包 80% / 消费金 20%」，不足现场补现金 */
+    /* 无套餐卡核销、金额>0：先扣我的钱包，钱包不够再扣消费金（仅面部修复/胯部塑形），还不够现场补现金 */
     if(!_willRedeem && amt>0 && cust){
-      var _pre=calcSplitPreview(cust,amt);
+      var _allowGift=giftPayAllowed(sv);
+      var _pre=calcSplitPreview(cust,amt,_allowGift);
       if(balNum(_pre.cash)>0){
         var _okc=confirm("客户余额不够，需要现场补收\n\n本单应收："+fmtMoney(amt)+
           "\n余额抵扣：我的钱包 "+fmtMoney(_pre.own)+" + 消费金 "+fmtMoney(_pre.gift)+
           "\n需现场补收："+fmtMoney(_pre.cash)+"（"+(PAY_METHODS[method]||method)+"）"+
-          ((balNum(_pre.own+_pre.gift)<=0)?"\n（客户钱包和消费金都是 0，本单全额现场收）":"")+
+          ((balNum(_pre.own+_pre.gift)<=0)?"\n（客户钱包和消费金都是 0，本单全额现场收）":(_allowGift?"":"\n（本项目不可用消费金，只能扣我的钱包）"))+
           "\n\n确认结算？");
         if(!_okc)return;
       }
-      _walletPay=settleSplitDeduct(cust.id,amt,"结账·"+(a.serviceName||"预约")+(a.date?("·"+a.date):""));
+      _walletPay=settleSplitDeduct(cust.id,amt,"结账·"+(a.serviceName||"预约")+(a.date?("·"+a.date):""),_allowGift);
       if(_walletPay&&balNum(_walletPay.cash)<=0)method="wallet";
       else if(_walletPay&&balNum(_walletPay.cash)>0&&method==="wallet")method="cash";
     }
@@ -9039,6 +9273,8 @@ function saveCheckout(){
     try{_shareQTime=0;_shareQCache=null;}catch(e){} // 清额度缓存，回列表立即刷新剩余次数
   }
   a.amount=amt;
+  if(pkgUsed&&!(amt>0))method="pkg"; // 纯套餐卡核销 0 元收款：方式记「套餐核销」，不要误记成现金
+  a.giftUsed=(_walletPay&&(+_walletPay.gift||0)>0)?balNum(_walletPay.gift):0; // 消费金抵扣额：不计佣金/奖金池
   a.payMethod=method;
   a.paidAt=new Date().toISOString();
   a.status="done";
@@ -9110,28 +9346,29 @@ function renderBuy(){
 function renderBuyProjects(){
   var proj=$("buyProjects");
   if(!proj)return;
-  if(!DB.services.some(function(s){return !s.isRent;})){
-    proj.innerHTML='<div class="empty-tip" style="padding:24px">暂无可直接购买的项目（出租项目请在「出租登记」操作）</div>';
+  if(!DB.services.some(function(s){return String(s.name||"").indexOf("__DEL__")!==0;})){
+    proj.innerHTML='<div class="empty-tip" style="padding:24px">暂无可购买的项目（在「项目与时段」中新增）</div>';
     return;
   }
   var c=buyCust();
   var isShare=!!(c&&c.type==="shareholder");
   var html="";
-  DB.services.filter(function(s){return !s.isRent&&String(s.name||"").indexOf("__DEL__")!==0;}).forEach(function(s){
+  DB.services.filter(function(s){return String(s.name||"").indexOf("__DEL__")!==0;}).forEach(function(s){
+    var isRent=!!s.isRent;
     var price=isShare&&s.priceShareholder!=null? +s.priceShareholder : +s.price;
     var sel=buySelections[s.id];
     var checked=sel?"checked":"";
     var qty=sel?sel.qty:1;
-    var rcards=c?pkgCardsOf(c.id,s.id):[];
+    var rcards=c&&!isRent?pkgCardsOf(c.id,s.id):[];
     if(buyRedeems[s.id]===undefined&&rcards.length)buyRedeems[s.id]=true; // 有卡自动优先核销（用户手动取消后不再勾选）
     html+='<div class="buy-row" style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fff">'+
       '<label style="display:flex;align-items:center;gap:8px;flex:1;cursor:pointer"><input type="checkbox" '+(checked?'checked':'')+' onchange="toggleBuyItem(\''+s.id+'\',this.checked)">'+
       '<span class="dot" style="width:10px;height:10px;border-radius:50%;background:'+esc(s.color||"#6b7280")+'"></span>'+
-      '<b>'+esc(s.name)+'</b><span class="hint">'+s.duration+" 分钟</span></label>"+
-      '<span style="font-size:13px;color:var(--text-2)" id="buyPrice-'+s.id+'">'+fmtMoney(price)+'</span>'+
+      '<b>'+esc(s.name)+'</b><span class="hint">'+(isRent?"出租 · "+(parseInt(s.rentDays,10)||1)+" 天":(parseInt(s.duration,10)>0?parseInt(s.duration,10)+" 分钟":"未设时长"))+"</span></label>"+
+      '<span style="font-size:13px;color:var(--text-2)" id="buyPrice-'+s.id+'">'+fmtMoney(price)+(isRent?'<span class="hint">/天</span>':"")+'</span>'+
       (isShare&&s.priceShareholder!=null?'<span class="tag tag-warn" style="font-size:10px">股东价</span>':"")+
-      '<span style="font-size:13px;color:var(--text-3)">数量</span>'+
-      '<input type="number" min="1" value="'+qty+'" style="width:64px" '+(checked?'':'disabled')+' id="buyQty-'+s.id+'" onchange="updateBuyTotal()">'+
+      '<span style="font-size:13px;color:var(--text-3)">'+(isRent?"天数":"数量")+'</span>'+
+      '<input type="number" min="1" '+(isRent?'max="365"':'')+' value="'+qty+'" style="width:64px" '+(checked?'':'disabled')+' id="buyQty-'+s.id+'" onchange="updateBuyTotal()">'+
       (rcards.length?'<label style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--text-2);cursor:pointer;white-space:nowrap"><input type="checkbox" '+(buyRedeems[s.id]===false?'':(buyRedeems[s.id]||rcards.length?'checked':''))+' onchange="toggleBuyRedeem(\''+s.id+'\',this.checked)">🪪 用套餐</label>':"")+
       '<span class="tag tag-gray" style="font-size:11px;min-width:76px;text-align:center" id="buyLine-'+s.id+'">'+(checked?fmtMoney(price*qty):"未选")+"</span></div>";
   });
@@ -9227,13 +9464,14 @@ function toggleBuyItem(sid,on){
 function updateBuyTotal(){
   var c=buyCust(),isShare=!!(c&&c.type==="shareholder");
   var total=0,cnt=0,rows=[];
-  DB.services.filter(function(s){return !s.isRent&&String(s.name||"").indexOf("__DEL__")!==0;}).forEach(function(s){
+  DB.services.filter(function(s){return String(s.name||"").indexOf("__DEL__")!==0;}).forEach(function(s){
     var sel=buySelections[s.id],priceEl=$("buyPrice-"+s.id),qtyEl=$("buyQty-"+s.id),lineEl=$("buyLine-"+s.id);
     if(!sel)return;
     var qty=Math.max(1,parseInt(qtyEl&&qtyEl.value,10)||1);
     sel.qty=qty;
-    // 用套餐卡核销：不收款，扣卡次数
-    if(buyRedeems[s.id]){
+    var isRent=!!s.isRent;
+    // 用套餐卡核销：不收款，扣卡次数（出租项目不参与套餐核销）
+    if(!isRent&&buyRedeems[s.id]){
       var rc=c?pkgCardsOf(c.id,s.id)[0]:null;
       if(rc){
         if(priceEl)priceEl.textContent=fmtMoney(0);
@@ -9246,15 +9484,15 @@ function updateBuyTotal(){
       }
     }
     var price=isShare&&s.priceShareholder!=null? +s.priceShareholder : +s.price;
-    if(priceEl)priceEl.textContent=fmtMoney(price);
+    if(priceEl)priceEl.textContent=fmtMoney(price)+(isRent?"/天":"");
     // 股东面部清洁：先用本月免费次数、再用兑换次数，剩下才收费（与预约结账同一口径）
     var split={freeN:0,bonusN:0,paidQty:qty};
-    if(isShare&&s.id===FACE_SV_ID)split=shareFaceSplit(c,qty);
+    if(isShare&&s.id===FACE_SV_ID&&!isRent)split=shareFaceSplit(c,qty);
     var sub=price*split.paidQty;
     total+=sub;cnt++;
     if(lineEl)lineEl.textContent=(split.freeN||split.bonusN)?
       ((split.freeN?"免费 "+split.freeN+" 次":"")+(split.bonusN?(split.freeN?" · ":"")+"兑换 "+split.bonusN+" 次":"")+(split.paidQty?" · 收 "+fmtMoney(sub):"")):fmtMoney(sub);
-    rows.push(s.name+" ×"+qty);
+    rows.push(s.name+" ×"+qty+(isRent?" 天":""));
     if(qtyEl)qtyEl.disabled=false;
   });
   // 套餐金额
@@ -9285,6 +9523,31 @@ function saveDirectBuy(){
   if(!c&&isStaff()){
     var _ncid=ensureCustFromOrder(client,$("buyPhone").value.trim());
     if(_ncid){c=customerById(_ncid)||null;isShare=false;}
+  }
+  // ---- 出租项目：并入直购列表，单独成单、归还时结算（不在这里收款） ----
+  var rentSel=[];
+  DB.services.forEach(function(s){ if(s.isRent&&buySelections[s.id]) rentSel.push({s:s,qty:Math.max(1,parseInt(buySelections[s.id].qty,10)||1)}); });
+  if(rentSel.length){
+    var _others=DB.services.some(function(s){return !s.isRent&&!!buySelections[s.id];})||buyPkgList().length>0;
+    if(_others){toast("出租项目和其它项目请分开结算","err");return;}
+    var _rs=rentSel[0].s,_rd=rentSel[0].qty;
+    var _rp=isShare&&_rs.priceShareholder!=null?+_rs.priceShareholder:+_rs.price;
+    var _rnow=new Date(),_rdate=todayStr(),_rdue=addDays(_rdate,_rd-1);
+    var _rec={id:uid(),date:_rdate,time:pad(_rnow.getHours())+":"+pad(_rnow.getMinutes()),
+      duration:0,serviceId:_rs.id,memberId:"",
+      client:client,phone:$("buyPhone").value.trim(),
+      note:(c?("苗衣出租 · "+esc(c.name)):"苗衣出租 · 散客"),
+      status:"rented",amount:0,payMethod:"",paidAt:"",
+      customer_id:c?c.id:"",referrer:c?c.referrer:"",kind:"rent",
+      rentDays:_rd,rentedAt:_rnow.toISOString(),dueDate:_rdue,returnedAt:"",
+      unitPrice:_rp,serviceCost:(+_rs.cost||0),
+      items:[{serviceId:_rs.id,name:_rs.name,unitPrice:_rp,qty:_rd,subtotal:Math.round(_rp*_rd*100)/100}],
+      updatedAt:_rnow.toISOString()};
+    DB.appointments.push(_rec);saveDB();
+    toast("已登记出租「"+_rs.name+"」给 "+client+"，"+_rd+" 天，应还 "+_rdue+"，归还时结算 "+fmtMoney(_rp*_rd));
+    addLog("出租登记",client,_rs.name+" "+_rd+" 天");
+    resetBuy();
+    return;
   }
   var items=[],total=0,cost=0,mainSvid="",redeemVal=0;
   DB.services.filter(function(s){return !s.isRent&&String(s.name||"").indexOf("__DEL__")!==0;}).forEach(function(s){
@@ -9328,22 +9591,35 @@ function saveDirectBuy(){
   var method=$("buyMethod").value;
     if(!method){toast("请选择收款方式","err");return;}
     var _walletPay2=null;
-    /* 新规则：无卡核销部分按「钱包 80% / 消费金 20%」自动扣，不足现场补现金 */
+    /* 新规则：先扣我的钱包，钱包不够再扣消费金；消费金只对「面部修复 / 胯部塑形」开放，
+       本单只要有任一收费项目不在白名单，就不动消费金。不足部分现场补现金。 */
+    var _allowGift2=(function(){
+      var ok=true,has=false;
+      items.forEach(function(it){
+        if((+it.subtotal||0)<=0)return;
+        has=true;
+        if(it.kind==="pkg"){ok=false;return;} // 套餐购买（预存卡）不占用消费金，避免核销时重复计佣
+        if(!giftPayNameOk(it.name))ok=false;
+      });
+      return has&&ok;
+    })();
     if(total>0&&c){
-      var _pre2=calcSplitPreview(c,total);
+      var _pre2=calcSplitPreview(c,total,_allowGift2);
       if(balNum(_pre2.cash)>0){
         var _okb=confirm("客户余额不够，需要现场补收\n\n本单应收："+fmtMoney(total)+
           "\n余额抵扣：我的钱包 "+fmtMoney(_pre2.own)+" + 消费金 "+fmtMoney(_pre2.gift)+
           "\n需现场补收："+fmtMoney(_pre2.cash)+"（"+(PAY_METHODS[method]||method)+"）"+
-          ((balNum(_pre2.own+_pre2.gift)<=0)?"\n（客户钱包和消费金都是 0，本单全额现场收）":"")+
+          ((balNum(_pre2.own+_pre2.gift)<=0)?"\n（客户钱包和消费金都是 0，本单全额现场收）":(_allowGift2?"":"\n（本单有项目不可用消费金，消费金未动）"))+
           "\n\n确认结算？");
         if(!_okb)return;
       }
-      _walletPay2=settleSplitDeduct(c.id,total,"直购·"+(pkgSel.length?pkgSel[0].name:"项目"));
+      _walletPay2=settleSplitDeduct(c.id,total,"直购·"+(pkgSel.length?pkgSel[0].name:"项目"),_allowGift2);
       if(_walletPay2&&balNum(_walletPay2.cash)<=0)method="wallet";
       else if(_walletPay2&&balNum(_walletPay2.cash)>0&&method==="wallet")method="cash";
     }
   var now=new Date();
+  // 纯套餐卡核销（0 元收款）：收款方式记「套餐核销」，不要误记成现金
+  if(!(total>0)&&items.some(function(it){return it.kind==="redeem";}))method="pkg";
   var pkgFirstName=pkgSel.length?pkgSel[0].name:"";
   // 股东额度核销标记：免费/兑换次数按单记账（×N 让云端按次数计）
   var fqNote="";
@@ -9359,6 +9635,7 @@ function saveDirectBuy(){
     client:client,phone:$("buyPhone").value.trim(),
     note:(c?("直接购买 · "+esc(c.name)):"直接购买 · 散客")+(fqNote?" · "+fqNote:""),
     status:"done",amount:Math.round(total*100)/100,payMethod:method,paidAt:now.toISOString(),
+    giftUsed:(_walletPay2&&(+_walletPay2.gift||0)>0)?balNum(_walletPay2.gift):0, // 消费金抵扣额：不计佣金/奖金池
     customer_id:c?c.id:"",referrer:c?c.referrer:"",kind:"direct",
     pkgBuyOnly:!!pkgSel.length, // 套餐购买：预存款不计佣金，核销时才到账
     redeemValue:Math.round(redeemVal*100)/100, // 本单核销价值（佣金按此计提）
@@ -9466,7 +9743,46 @@ function monthSpentOf(cid,ym){
   });
   return Math.round(Math.max(0,s)*100)/100;
 }
-/* 客户历史总消费（不限月份，含出租归还租金；与 monthSpentOf 同口径） */
+/* 某客户本月消费金抵扣合计（口径：实收额里被消费金抵掉的部分） */
+function monthGiftUsedOf(cid,ym){
+  ym=ym||curYm();
+  var s=0;
+  (DB.appointments||[]).forEach(function(a){
+    if(!isPaidAppt(a))return;
+    if(a.customer_id!==cid||(a.date||"").indexOf(ym)!==0)return;
+    s+=promoGiftUsedOf(a);
+  });
+  return Math.round(s*100)/100;
+}
+/* 拆解版：{gross 合计, paid 实收, gift 消费金}，用于「1000 = 实收800 + 消费金200」这种展示 */
+function monthSpentBreakdownOf(cid,ym){
+  var gross=monthGrossSpentOf(cid,ym);
+  var gift=Math.min(monthGiftUsedOf(cid,ym),gross);
+  gift=Math.round(gift*100)/100;
+  return {gross:gross,gift:gift,paid:Math.max(0,Math.round((gross-gift)*100)/100)};
+}
+/* 单笔消费的展示金额 = 实收额 + 消费金。
+   两种历史存法都兼容，绝不重复加：
+   ① a.amount 记的是应收（含消费金，正常情况）→ 直接用 amount；
+   ② a.amount 记的是实收（小于消费金抵扣额）→ 补回消费金后再展示。 */
+function spentGrossOfAppt(a){
+  var amt=+((a&&a.amount)||0), g=promoGiftUsedOf(a);
+  if(g<=0)return amt;
+  return amt<g?(amt+g):amt;
+}
+/* 对外的「消费额」展示口径：实收额 + 消费金抵扣额 = 客户实际消费金额。
+   注意：分红点、佣金计提仍走 monthSpentOf / promoOrderValue 的净额口径，不受此函数影响。 */
+function monthGrossSpentOf(cid,ym){
+  ym=ym||curYm();
+  var s=monthSpentOf(cid,ym);
+  (DB.appointments||[]).forEach(function(a){
+    if(!isPaidAppt(a))return;
+    if(a.customer_id!==cid||(a.date||"").indexOf(ym)!==0)return;
+    var amt=+a.amount||0,g=promoGiftUsedOf(a);
+    if(g>0&&amt<g)s+=g; // 实收口径的旧单：补回消费金
+  });
+  return Math.round(s*100)/100;
+}
 
 /* 结账 / 直接购买后自动登记消费记录（同预约重复结账只更新，不新增） */
 function upsertConsumptionFromAppt(a,kind){
@@ -9910,7 +10226,9 @@ function openReturnRent(id){
   $("retDays").value=registDays;
   $("retCalc").value=fmtMoney(fee);
   $("retAmount").value=fee;
-  $("retMethod").value="cash";
+  // 有余额的客户默认走钱包（先扣钱包，不足现场补），余额为 0 才默认现金
+  var _cw=c?custWallet(c):{own:0,gift:0};
+  $("retMethod").value=(_cw.own>0)?"wallet":"cash";
   showModal("retMask");
 }
 function saveReturnRent(){
@@ -9940,8 +10258,20 @@ function saveReturnRent(){
     if(!confirm("本次有 "+freeDays+" 天由套餐抵扣，应只收 "+fmtMoney(expectFee)+"；你填的是 "+fmtMoney(amount)+"，相当于套餐次数和现金都收了一遍。确定按 "+fmtMoney(amount)+" 收款？"))return;
   }
   var now=new Date();
-  // 套餐核销：扣减剩余天数 + 核销佣金（卡单日平均佣金×免费天数，固定 30%）
   var redeemValue=0,commEarned=null;
+  /* 归还结算也走余额：先扣「我的钱包」，出租项目不在消费金白名单（消费金不动），不足部分现场补收 */
+  var _rentPay=null;
+  if(cust&&amount>0){
+    var _preR=calcSplitPreview(cust,amount,false);
+    if(balNum(_preR.cash)>0){
+      if(!confirm("客户余额不足，需要现场补收\n\n本单应收："+fmtMoney(amount)+
+        "\n余额抵扣：我的钱包 "+fmtMoney(_preR.own)+"（出租项目不可用消费金）"+
+        "\n需现场补收："+fmtMoney(_preR.cash)+"（"+(PAY_METHODS[method]||method)+"）\n\n确认结算？"))return;
+    }
+    _rentPay=settleSplitDeduct(cust.id,amount,"出租归还·"+(sv?sv.name:"苗衣出租"),false);
+    if(_rentPay&&balNum(_rentPay.cash)<=0)method="wallet";
+    else if(_rentPay&&balNum(_rentPay.cash)>0&&method==="wallet")method="cash";
+  }
   if(card&&freeDays>0){
     card.remaining[sv.id]=(+card.remaining[sv.id]||0)-freeDays;
     if(card.remaining[sv.id]<=0)delete card.remaining[sv.id];
@@ -9967,12 +10297,19 @@ function saveReturnRent(){
   var svCostDay=Math.max(0,+((sv&&sv.cost)||0));
   a.unitPrice=unit;
   a.serviceCost=Math.round(svCostDay*days*100)/100;
-  a.status="returned";a.amount=Math.round(amount*100)/100;a.payMethod=method;a.paidAt=now.toISOString();a.returnedAt=now.toISOString();a.updatedAt=now.toISOString();
+  a.status="returned";
+  if(freeDays>0&&!(amount>0))method="pkg"; // 全部天数由套餐卡抵扣、本次 0 元收款 → 收款方式记「套餐核销」
+  a.amount=Math.round(amount*100)/100;a.payMethod=method;a.paidAt=now.toISOString();a.returnedAt=now.toISOString();a.updatedAt=now.toISOString();
+  a.giftUsed=(_rentPay&&(+_rentPay.gift||0)>0)?balNum(_rentPay.gift):0; // 出租不可用消费金，正常为 0
+  if(_rentPay&&(balNum(_rentPay.own)+balNum(_rentPay.gift))>0){
+    a.note=(a.note?a.note+" · ":"")+"余额抵扣（我的钱包 "+fmtMoney(_rentPay.own)+" + 消费金 "+fmtMoney(_rentPay.gift)+"）"+((+_rentPay.cash||0)>0?("，现场收 "+fmtMoney(_rentPay.cash)):"");
+  }
   a.redeemValue=redeemValue; // 套餐免费部分服务价值
   a.commEarned=commEarned; // 核销佣金（有免费部分才写，归卡主上级）
   saveDB();
   // 出租归还收款后登记消费台账（统计报表-消费明细显示；纯套餐核销 0 元收款也记录；同单只更新不重复）
   try{upsertConsumptionFromAppt(a,"checkout");saveDB();}catch(e){}
+  if(_rentPay&&cust&&cloudMode&&sess){try{cloudOps_pushCustomer(cust);}catch(e){}} // 余额扣完立刻单条上推
   addLog("归还结算",a.client||"",fmtMoney(amount)+" · "+(PAY_METHODS[method]||method));
   // 归还/结算后立即单条上推：共享股东走 pushShareAppt RPC
   if(cloudMode&&shareSess){
@@ -10191,7 +10528,73 @@ function clearTestData(){
   }
   doLocal();
 }
-/* ================= 访客线索（官网 site_visits） ================= */
+/* 本机对齐云端 + 清孤儿记录（一次做完两件事）
+   1) 以云端为准：云端没有的客户/预约/消费/套餐卡/提现/成员，从本机删掉，云端一条不动
+   2) 清孤儿：客户档案已经不存在的预约/消费/套餐卡/提现，本机和云端一起删（写删除标记，避免下一轮又被拉回来）
+   为什么要 1)：这套系统是"云端少行 ≠ 删除"的防误删设计（以前踩过客户成批消失），
+   所以在云端后台手工删过行之后，光刷新页面掉不了。
+   任何一张表读失败就整体不动；执行中出错回滚到操作前快照。 */
+function alignLocalWithCloud(){
+  if(!canEdit()){toast("普通用户无权执行数据管理","err");return;}
+  if(!cloudMode||!sess){toast("请先登录云端账号再操作","err");return;}
+  if(!confirm("以云端为准整理本机：\n· 云端没有的客户/预约/消费/套餐卡/提现/成员，从本机删掉\n· 客户档案已删除的预约/消费/套餐卡/提现（孤儿记录），本机和云端一起清\n· 其他云端数据一条都不动\n· 本机还没同步上去的新增会丢失\n\n建议先点「导出 JSON 备份」。确定继续？"))return;
+  var snap=JSON.parse(JSON.stringify({members:DB.members||[],services:DB.services||[],customers:DB.customers||[],appointments:DB.appointments||[],consumptions:DB.consumptions||[],packages:DB.packages||[],packageBuys:DB.packageBuys||[],withdrawals:DB.withdrawals||[]}));
+  var map=[["members","members","成员"],["services","services","项目"],["customers","customers","客户"],["appointments","appointments","预约"],["consumptions","consumptions","消费台账"],["packages","packages","套餐"],["packagebuys","packageBuys","套餐卡"],["withdrawals","withdrawals","提现"]];
+  toast("正在按云端整理本机数据…");
+  Promise.all(map.map(function(t){return cloudSelect(t[0]).then(function(rows){return {k:t[1],label:t[2],rows:rows||[]};});}))
+  .then(function(all){
+    try{
+      var report=[];
+      /* 1) 云端为准 */
+      all.forEach(function(o){
+        var ids={};(o.rows||[]).forEach(function(r){if(r&&r.id)ids[r.id]=1;});
+        var before=(DB[o.k]||[]).length;
+        DB[o.k]=(DB[o.k]||[]).filter(function(x){return x&&x.id&&ids[x.id];});
+        var d=before-DB[o.k].length;
+        if(d>0)report.push(o.label+" -"+d);
+      });
+      /* 2) 孤儿记录：客户档案（本机+云端并集）里找不到对应客户的单据 */
+      var cidOf=function(x){return (x&&(x.customerId||x.customer_id||x.shareId||x.customerid))||"";};
+      var custIds={};
+      (DB.customers||[]).forEach(function(c){if(c&&c.id)custIds[c.id]=1;});
+      var orphanDel={};
+      [["appointments","appointments","预约"],["consumptions","consumptions","消费台账"],["packagebuys","packageBuys","套餐卡"],["withdrawals","withdrawals","提现"]].forEach(function(t){
+        var arr=DB[t[1]]||[];
+        var kill=arr.filter(function(x){var c=cidOf(x);return !!c&&x.id&&!custIds[c];});
+        if(kill.length){
+          orphanDel[t[0]]=kill.map(function(x){return x.id;});
+          DB[t[1]]=arr.filter(function(x){var c=cidOf(x);return !(c&&!custIds[c]);});
+          report.push(t[2]+"孤儿 -"+kill.length);
+        }
+      });
+      saveDB();
+      if(typeof renderAll==="function")renderAll();
+      if(typeof renderDataPage==="function")renderDataPage();
+      var syncOrphan=function(){
+        var tbs=Object.keys(orphanDel);
+        if(!tbs.length)return Promise.resolve();
+        tbs.forEach(function(tb){if(!tomb[tb])tomb[tb]={};orphanDel[tb].forEach(function(id){tomb[tb][id]=Date.now();});});
+        saveTomb();
+        var chain=Promise.resolve();
+        tbs.forEach(function(tb){chain=chain.then(function(){return cloudDeleteRows(tb,orphanDel[tb]);});});
+        return chain;
+      };
+      syncOrphan().then(function(){
+        toast("已整理："+(report.length?report.join("，"):"本机与云端一致"));
+        addLog("本机对齐云端",report.join(" ")||"无变化","");
+        alert("整理完成"+(report.length?("：\n"+report.join("\n")):"：本机本来就和云端一致。"));
+      }).catch(function(e){
+        toast("本机已清理，但云端删孤儿失败（下次再点一次即可）："+(e&&e.message?e.message:e),"err");
+      });
+    }catch(err){
+      DB.members=snap.members;DB.services=snap.services;DB.customers=snap.customers;DB.appointments=snap.appointments;
+      DB.consumptions=snap.consumptions;DB.packages=snap.packages;DB.packageBuys=snap.packageBuys;DB.withdrawals=snap.withdrawals;
+      saveDB();if(typeof renderAll==="function")renderAll();
+      toast("整理出错，已回滚到操作前："+(err&&err.message?err.message:err),"err");
+    }
+  }).catch(function(e){toast("读云端失败，本机一条都没动："+(e&&e.message?e.message:e),"err");});
+}
+
 var VISIT_ROWS=[];
 var VISIT_CITY_CN={Baise:"百色",Nanning:"南宁",Liuzhou:"柳州",Guilin:"桂林",Guigang:"贵港",Hechi:"河池",Yulin:"玉林",Wuzhou:"梧州",Qinzhou:"钦州",Beihai:"北海",Fangchenggang:"防城港",Laibin:"来宾",Chongzuo:"崇左",Hezhou:"贺州",Guangzhou:"广州",Shenzhen:"深圳",Dongguan:"东莞",Foshan:"佛山",Zhuhai:"珠海",Zhongshan:"中山",Huizhou:"惠州",Jieyang:"揭阳",Shantou:"汕头",Beijing:"北京",Shanghai:"上海",Tianjin:"天津",Chongqing:"重庆",Chengdu:"成都",Guiyang:"贵阳",Kunming:"昆明",Changsha:"长沙",Wuhan:"武汉",Hangzhou:"杭州",Nanjing:"南京",Suzhou:"苏州",Xian:"西安",Zhengzhou:"郑州",Jinan:"济南",Qingdao:"青岛",Xiamen:"厦门",Fuzhou:"福州",Haikou:"海口",Sanya:"三亚",Shenyang:"沈阳",Changchun:"长春",Harbin:"哈尔滨",Urumqi:"乌鲁木齐",Lhasa:"拉萨"};
 function vEsc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
@@ -10492,7 +10895,6 @@ function getCCRecords(cid){
     rows.push({
       id:a.id,date:a.date||"",time:a.time||"",customerId:a.customer_id,customerName:custName,
       item:sv?sv.name:(a.kind==="rent"?"苗衣出租":(a.serviceName||"预约")),amount:amt,
-      method:a.payMethod||"",memberName:mb?mb.name:"",status:a.status,kind:a.kind||"appt",
       note:a.note||"",paid:paid,isAppt:true,raw:a
     });
   });
@@ -10518,14 +10920,16 @@ function renderCustomerConsumptionManager(){
       var com2=isSh?commissionOf(c.id,ym2):null;
       var csum2=isSh?commissionSummary(c.id):{total:0,withdrawn:0,pending:0};
       // 个人消费 = 本人作为客户的所有已收款金额（含套餐预存款；退款时扣减退款额）；直推客户消费 = 其直推客户已收款金额合计（含预存款）
-      var personalSpent=0,teamSpent=0,lv1set={};
+      var personalSpent=0,teamSpent=0,personalGift=0,teamGift=0,lv1set={};
       (DB.customers||[]).forEach(function(x){if(x.referrer===c.id)lv1set[x.id]=1;});
       (DB.appointments||[]).forEach(function(a){
         if(!isPaidAppt(a))return;
         var amt=(+a.amount||0);
         if(!amt)return;
-        if(a.customer_id===c.id)personalSpent+=amt;
-        else if(a.customer_id&&lv1set[a.customer_id])teamSpent+=amt;
+        var gross=spentGrossOfAppt(a); // 展示口径：实收额 + 消费金抵扣额
+        var gt=(+promoGiftUsedOf(a)||0);
+        if(a.customer_id===c.id){personalSpent+=gross;personalGift+=gt;}
+        else if(a.customer_id&&lv1set[a.customer_id]){teamSpent+=gross;teamGift+=gt;}
       });
       // 退款：预存款单已计入 → 扣退款额（消费=购买价−退款=已核销真实消费）；预存款单不存在 → 补记已核销真实消费
       var refundedCardIds={};(DB.refunds||[]).forEach(function(r){refundedCardIds[r.cardId]=1;});
@@ -10548,6 +10952,8 @@ function renderCustomerConsumptionManager(){
       });
       personalSpent=Math.max(0,Math.round(personalSpent*100)/100);
       teamSpent=Math.max(0,Math.round(teamSpent*100)/100);
+      personalGift=Math.min(Math.round(Math.max(0,personalGift)*100)/100,personalSpent);
+      teamGift=Math.min(Math.round(Math.max(0,teamGift)*100)/100,teamSpent);
       return '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:stretch">'+
         '<div style="min-width:220px;flex:1.3;background:var(--bg-1);border-radius:10px;padding:14px">'+
           '<div class="member-cell"><span class="avatar" style="background:'+esc(c.color||"#d97706")+'">'+esc((c.name||"?")[0])+"</span>"+
@@ -10566,8 +10972,8 @@ function renderCustomerConsumptionManager(){
           '</div></div>'+
         '<div style="min-width:230px;flex:1;display:flex;flex-direction:column;gap:10px">'+
           '<div style="display:flex;gap:10px;flex-wrap:wrap">'+
-            '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:10px;text-align:center"><div style="font-size:20px;font-weight:800;color:var(--primary)">'+fmtMoney(personalSpent)+'</div><div class="hint">个人消费</div></div>'+
-            '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:10px;text-align:center"><div style="font-size:20px;font-weight:800;color:#16a34a">'+fmtMoney(teamSpent)+'</div><div class="hint">团队消费</div></div>'+
+            '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:10px;text-align:center"><div style="font-size:20px;font-weight:800;color:var(--primary)">'+fmtMoney(personalSpent)+'</div><div class="hint">个人消费</div><div class="hint" style="color:var(--text-3)">实收 '+fmtMoney(Math.round((personalSpent-personalGift)*100)/100)+' + 消费金 '+fmtMoney(personalGift)+'</div></div>'+
+            '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:10px;text-align:center"><div style="font-size:20px;font-weight:800;color:#16a34a">'+fmtMoney(teamSpent)+'</div><div class="hint">团队消费</div><div class="hint" style="color:var(--text-3)">实收 '+fmtMoney(Math.round((teamSpent-teamGift)*100)/100)+' + 消费金 '+fmtMoney(teamGift)+'</div></div>'+
           '</div>'+
           '<div style="display:flex;gap:10px">'+
             '<button class="btn btn-primary btn-sm" style="flex:1" type="button" onclick="openSharePersonalConsumption(\''+c.id+'\')">个人消费详情</button>'+
@@ -10643,7 +11049,7 @@ function shareConsumptionRows(appts,title,lv1Cid,custIds){
   if(!rows.length){
     h+='<div class="empty"><div class="big">&#x1F4B0;</div><h3>暂无记录</h3><p>该范围内暂无预约消费记录。</p></div>';
   }else{
-    var total=0,refundTotal=0;
+    var total=0,refundTotal=0,giftTotal=0;
     var stm={confirmed:["待到店","tag-blue"],done:["已完成","tag-green"],cancelled:["已取消","tag-gray"],rented:["出租中","tag-warn"],returned:["已归还","tag-green"]};
     h+='<table><tr><th>日期</th><th>时间</th><th>客户</th><th>项目</th><th style="text-align:right">金额</th><th>收款</th><th>方式</th><th>成员</th><th>状态</th><th>备注</th>'+(isAdmin()?'<th style="text-align:right">操作</th>':"")+'</tr>';
     rows.forEach(function(a){
@@ -10663,10 +11069,11 @@ function shareConsumptionRows(appts,title,lv1Cid,custIds){
       var item=sv?sv.name:(a.kind==="rent"?"苗衣出租":"预约");
       var st=stm[a.status]||["未知","tag-gray"];
       var paid=(a.status==="done"||(a.kind==="rent"&&a.status==="returned"))&&(+a.amount||0)>0;
-      if(paid)total+=(+a.amount||0);
+      var aGift=paid?(+promoGiftUsedOf(a)||0):0;
+      if(paid){total+=spentGrossOfAppt(a);giftTotal+=aGift;}
       var mem=a.memberId?((function(){var m=memberById(a.memberId);return m?m.name:"";})()):"";
       h+='<tr><td>'+a.date+'</td><td>'+(a.time||"-")+'</td><td>'+esc(cn)+'</td><td>'+esc(item)+'</td>'+
-        '<td style="text-align:right"><b>'+fmtMoney(a.amount||0)+'</b></td>'+
+        '<td style="text-align:right"><b>'+fmtMoney(spentGrossOfAppt(a))+'</b>'+(aGift>0?'<div class="hint">其中消费金 '+fmtMoney(aGift)+'</div>':"")+'</td>'+
         '<td style="text-align:center">'+(paid?'&#x2705;':'&#x23F3;')+'</td>'+
         '<td>'+esc((PAY_METHODS[a.payMethod]||a.payMethod||"-"))+'</td>'+
         '<td>'+esc(mem||"-")+'</td>'+
@@ -10675,7 +11082,7 @@ function shareConsumptionRows(appts,title,lv1Cid,custIds){
         (isAdmin()?'<td style="text-align:right"><button class="btn btn-danger btn-xs" type="button" data-id="'+a.id+'" onclick="delShareAppt(this)">删除</button></td>':"")+'</tr>';
     });
     h+='</table>';
-    h+='<div style="padding:10px 16px;font-size:13px;color:var(--text-2)">已收款合计：<b style="color:var(--primary)">'+fmtMoney(Math.round((total-refundTotal)*100)/100)+'</b>'+
+    h+='<div style="padding:10px 16px;font-size:13px;color:var(--text-2)">消费合计（实收+消费金）：<b style="color:var(--primary)">'+fmtMoney(Math.round((total-refundTotal)*100)/100)+'</b>　<span style="color:var(--text-3)">＝ 实收 '+fmtMoney(Math.max(0,Math.round((total-refundTotal-Math.min(giftTotal,total-refundTotal))*100)/100))+' ＋ 消费金 '+fmtMoney(Math.min(Math.round(giftTotal*100)/100,Math.round((total-refundTotal)*100)/100))+'</span>'+
       (refundTotal?'　<span style="color:var(--text-3)">（收款 '+fmtMoney(Math.round(total*100)/100)+' − 退款 <span style="color:#dc2626">'+fmtMoney(Math.round(refundTotal*100)/100)+'</span>）</span>':"")+'</div>';
   }
   $("shareConsumptionTitle").textContent=title;
