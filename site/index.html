@@ -98,9 +98,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .about-scroll::before,.about-scroll::after{content:"";position:absolute;left:0;right:0;height:20px;z-index:2;pointer-events:none}
 .about-scroll::before{top:0;background:linear-gradient(180deg,var(--ink) 0%,rgba(13,24,32,0) 100%)}
 .about-scroll::after{bottom:0;background:linear-gradient(0deg,var(--ink) 0%,rgba(13,24,32,0) 100%)}
-.about-scroll-inner{animation:aboutUp 26s linear infinite;will-change:transform}
-.about-scroll:hover .about-scroll-inner{animation-play-state:paused !important}
-@keyframes aboutUp{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+.about-scroll-inner{will-change:auto}
 .about-scroll::-webkit-scrollbar{display:none}
 
 .about-scroll h4{font-family:var(--serif);font-size:12px;color:var(--gold);letter-spacing:.14em;margin:0 0 9px;font-weight:600}
@@ -420,10 +418,16 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .foot-meta{display:inline-flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap}
 @media(max-width:600px){
   .footer{text-align:center}
-  .foot-top{flex-direction:column;align-items:center;gap:14px}
-  .foot-links{justify-content:center}
-  .foot-bottom{flex-direction:column;align-items:center;gap:10px}
-  .foot-meta{flex-direction:column;align-items:center;gap:8px}
+  .foot-top{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"brand links" "motto motto";align-items:center;column-gap:12px;row-gap:10px;padding-bottom:20px}
+  .foot-id{display:contents}
+  .foot-brand{grid-area:brand;font-size:16px;letter-spacing:.06em;white-space:nowrap;justify-self:start}
+  .foot-links{grid-area:links;justify-self:end;justify-content:flex-end;flex-wrap:nowrap;gap:11px;font-size:11.5px;white-space:nowrap}
+  .foot-motto{grid-area:motto;justify-self:center;font-size:11px;line-height:1.7;letter-spacing:.04em;max-width:100%}
+  .foot-bottom{flex-direction:column;align-items:center;gap:8px;padding-top:16px}
+  .foot-meta{flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;gap:6px;font-size:8px;max-width:100%}
+  .foot-meta .foot-views{font-size:8px;gap:3px}
+  .foot-meta .foot-views .fv-num{font-size:11px}
+  .foot-meta [data-c="foot.icp"]{white-space:nowrap;letter-spacing:0}
 }
 
 /* ---------- 浮层 / toast ---------- */
@@ -708,6 +712,19 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
 .foot-brand{color:var(--paper);font-size:19px}
 .foot-motto{color:var(--gold);opacity:1;font-size:12.5px}
 .foot-links{font-size:12.5px}
+/* 手机端页脚并排（放在最后一层，确保覆盖上面的字号规则） */
+@media(max-width:600px){
+  .foot-top{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"brand links" "motto motto";align-items:center;column-gap:10px;row-gap:10px;padding-bottom:20px}
+  .foot-id{display:contents}
+  .foot-brand{grid-area:brand;font-size:16px;letter-spacing:.04em;white-space:nowrap;justify-self:start}
+  .foot-links{grid-area:links;justify-self:end;justify-content:flex-end;flex-wrap:nowrap;gap:10px;font-size:11.5px;white-space:nowrap}
+  .foot-motto{grid-area:motto;justify-self:center;font-size:11px;line-height:1.7;letter-spacing:.04em}
+  .foot-bottom{flex-direction:column;align-items:center;gap:8px;padding-top:16px;font-size:10.5px}
+  .foot-meta{flex-direction:row;flex-wrap:wrap;row-gap:2px;align-items:center;justify-content:center;gap:8px;max-width:100%}
+  .foot-meta .foot-views{font-size:9.5px !important;gap:4px;letter-spacing:.02em}
+  .foot-meta .foot-views .fv-num{font-size:12px !important}
+  .foot-meta [data-c="foot.icp"]{font-size:9.5px !important;white-space:nowrap;letter-spacing:0}
+}
 
 /* ---------- 弹窗 ---------- */
 .modal-box{border-radius:16px}
@@ -757,7 +774,7 @@ body{background:var(--ink);color:var(--silver);font-weight:300;line-height:1.8}
 /* 公司简介：恢复向上缓慢滚动（手机端同样滚动） */
 .about-scroll{height:300px}
 .about-scroll::before,.about-scroll::after{display:block}
-.about-scroll-inner{animation:aboutUp 34s linear infinite;transform:none}
+.about-scroll-inner{transform:none}
 .about-scroll .about-copy:nth-child(2){display:block}
 @media(max-width:767px){
   .about-scroll{height:260px}
@@ -1639,7 +1656,8 @@ html.promo-open{overflow:hidden}
   // 本机双击打开官网时自动用 local，挂了域名之后自动用 online。
   var SYSTEM = {
     online: 'https://yx668.github.io/YX/',
-    local: 'file:///C:/Users/Admin/Desktop/新建文件夹/index.html'
+    // 本机双击打开：优先用与官网同目录的 index.html（后台），找不到再退回旧路径
+    local: (function(){try{return new URL('index.html',location.href).href;}catch(e){return 'file:///C:/Users/Admin/Desktop/新建文件夹/index.html';}})()
   };
   function systemLoginUrl(){
     var base = (location.protocol === 'file:') ? SYSTEM.local : SYSTEM.online;
@@ -2245,14 +2263,42 @@ html.promo-open{overflow:hidden}
   if(!box)return;
   var inner=box.querySelector('.about-scroll-inner');
   if(!inner)return;
-  var resumeTimer=null;
-  function pause(){inner.style.animationPlayState='paused';}
-  function resume(){if(resumeTimer)clearTimeout(resumeTimer);resumeTimer=setTimeout(function(){inner.style.animationPlayState='running';},250);}
-  box.addEventListener('pointerdown',pause);
-  window.addEventListener('pointerup',resume);
-  box.addEventListener('pointercancel',resume);
-  box.addEventListener('mouseenter',pause);
-  box.addEventListener('mouseleave',resume);
+  var SPEED=20;              // 自动上滑速度 px/秒
+  var paused=false, holding=false, holdTimer=null, lastTs=0, raf=null;
+  function copyH(){
+    var c=inner.querySelector('.about-copy');
+    var h=c?c.getBoundingClientRect().height:0;
+    return h>10?h:(inner.scrollHeight/2);
+  }
+  function normalize(){
+    var h=copyH(); if(h<=10)return;
+    if(box.scrollTop>=h)box.scrollTop-=h;
+    if(box.scrollTop<0)box.scrollTop=0;
+  }
+  function tick(ts){
+    if(!lastTs)lastTs=ts;
+    var dt=Math.min(0.06,(ts-lastTs)/1000);lastTs=ts;
+    if(!paused&&!holding){
+      box.scrollTop+=SPEED*dt;
+      normalize();
+    }
+    raf=requestAnimationFrame(tick);
+  }
+  function hold(){holding=true;clearTimeout(holdTimer);lastTs=0;}
+  function release(delay){
+    clearTimeout(holdTimer);
+    holdTimer=setTimeout(function(){holding=false;lastTs=0;normalize();},delay==null?900:delay);
+  }
+  var sx=0,sy=0,moved=false;
+  box.addEventListener('pointerdown',function(e){hold();sx=e.clientX;sy=e.clientY;moved=false;});
+  box.addEventListener('pointermove',function(e){if(Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>8)moved=true;});
+  box.addEventListener('pointerup',function(){if(!moved){paused=!paused;}release(600);});
+  box.addEventListener('pointercancel',function(){release(900);});
+  box.addEventListener('wheel',function(){hold();release(1200);},{passive:true});
+  box.addEventListener('touchmove',function(){hold();release(1200);},{passive:true});
+  window.addEventListener('resize',normalize);
+  if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)paused=true;
+  requestAnimationFrame(tick);
 })();
 </script>
 </body>
