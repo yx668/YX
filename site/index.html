@@ -2263,8 +2263,12 @@ html.promo-open{overflow:hidden}
   if(!box)return;
   var inner=box.querySelector('.about-scroll-inner');
   if(!inner)return;
+  /* 2026-12-06 修：以前按住在简介区拖动、指针移出区域再松开，pointerup 绑在 box 上收不到，
+     holding 永远为 true → 自动上滑永久停住（表现就是"又不动了"）；点击一下也会把 paused 翻转成暂停，
+     误触一次就再也不滚。现在：①松开监听挂到 window，指针在页面任何位置松开都能恢复；
+     ②取消"点击暂停"，只有拖拽/滚轮期间临时停；③切后台、窗口失焦、5 秒无交互一律强制复位。 */
   var SPEED=20;              // 自动上滑速度 px/秒
-  var paused=false, holding=false, holdTimer=null, lastTs=0, raf=null;
+  var holding=false, holdTimer=null, lastTs=0, raf=null, lastAct=0;
   function copyH(){
     var c=inner.querySelector('.about-copy');
     var h=c?c.getBoundingClientRect().height:0;
@@ -2278,26 +2282,26 @@ html.promo-open{overflow:hidden}
   function tick(ts){
     if(!lastTs)lastTs=ts;
     var dt=Math.min(0.06,(ts-lastTs)/1000);lastTs=ts;
-    if(!paused&&!holding){
+    if(!holding){
       box.scrollTop+=SPEED*dt;
       normalize();
     }
     raf=requestAnimationFrame(tick);
   }
-  function hold(){holding=true;clearTimeout(holdTimer);lastTs=0;}
+  function hold(){holding=true;lastAct=Date.now();clearTimeout(holdTimer);lastTs=0;}
   function release(delay){
     clearTimeout(holdTimer);
     holdTimer=setTimeout(function(){holding=false;lastTs=0;normalize();},delay==null?900:delay);
   }
-  var sx=0,sy=0,moved=false;
-  box.addEventListener('pointerdown',function(e){hold();sx=e.clientX;sy=e.clientY;moved=false;});
-  box.addEventListener('pointermove',function(e){if(Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>8)moved=true;});
-  box.addEventListener('pointerup',function(){if(!moved){paused=!paused;}release(600);});
-  box.addEventListener('pointercancel',function(){release(900);});
+  box.addEventListener('pointerdown',hold);
+  window.addEventListener('pointerup',function(){release(600);});
+  window.addEventListener('pointercancel',function(){release(900);});
   box.addEventListener('wheel',function(){hold();release(1200);},{passive:true});
   box.addEventListener('touchmove',function(){hold();release(1200);},{passive:true});
+  setInterval(function(){if(holding&&Date.now()-lastAct>5000){holding=false;lastTs=0;normalize();}},2000);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden){holding=false;lastTs=0;normalize();}});
+  window.addEventListener('blur',function(){holding=false;lastTs=0;});
   window.addEventListener('resize',normalize);
-  if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)paused=true;
   requestAnimationFrame(tick);
 })();
 </script>
