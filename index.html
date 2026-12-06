@@ -3765,6 +3765,15 @@ function pickApptRow(l,r,cu){
   if(lu&&cu&&lu>cu+2000)return l;
   return r;
 }
+/* 客户单行合并（2026-12-06 修）：与预约同因——云端行过了 stripRow 没有 updated_at，
+   旧写法 (lu && (!cu || ...)) 里 cu 恒为 0，!cu 恒真 → 本地永远赢，云端改的余额永远拉不下来。
+   现在：本地更新时间比云端新 2 秒以上才保留本地，其余一律以云端为准。cu 由拉取时另存。 */
+function pickCustRow(l,c,cu){
+  if(!c)return l;
+  if(!l)return c;
+  var lu=Date.parse(l.updatedAt||"")||0;
+  return (lu&&cu&&lu>cu+2000)?l:c;
+}
 /* ===== 余额推送保护（2026-12-05）=====
    问题：另一台设备/另一个旧标签页做整库 pushAll 时，会把内存里的旧余额一起推回云端，
    导致管理员刚归零的余额「过几秒又回来了」。
@@ -4118,11 +4127,10 @@ var sched=res[3]&&res[3][0];
         return c;
       }),DB.customers);
       // 本地刚编辑（updatedAt 比云端 updated_at 新）→ 保留本地，避免"改完一秒又退回"
+      // 2026-12-06 修：改用 pickCustRow（读 noteCloudTs 的原始时间戳），见其定义处注释
+      var _cuTs=(_cloudTs["customers"]||{});
       DB.customers=DB.customers.map(function(c){
-        var l=_custLocalSnap[c&&c.id];if(!l)return c;
-        var lu=Date.parse(l.updatedAt)||0;
-        var cu=Date.parse((c&&(c.updated_at||c.updatedAt))||"")||0;
-        return (lu&&(!cu||lu>cu+2000))?l:c;
+        return pickCustRow(_custLocalSnap[c&&c.id],c,_cuTs[c&&c.id]||0);
       });
       /* 客户删除跟随：云端已经没有、本地还留着的（在别处删掉的），本地跟着清，
          避免旧浏览器一直显示已删客户、并把它再推回云端。
