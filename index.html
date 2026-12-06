@@ -83,6 +83,10 @@ body.locked .content::before{content:"🔒 未登录：当前仅可查看，全�
 
 /* 统计卡 */
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:20px}
+/* 报表第一个板块 7 格：固定 4 列，桌面端排成 4+3，避免末格单独占一行 */
+#rpIncome{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1100px){#rpIncome{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){#rpIncome{grid-template-columns:1fr}}
 .stat{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
 .stat .label{font-size:13px;color:var(--text-2)}
 .stat .value{font-size:28px;font-weight:700;margin-top:6px}
@@ -7022,6 +7026,13 @@ function renderReports(){
   var moProf=Math.round((moInc-moCost-calcCommission(moPaid))*100)/100;
   var pmd=prevMonthDays(),pmPrev=DB.appointments.filter(function(a){return a.date>=pmd.s&&a.date<=pmd.e;});
   var pmInc=pmPrev.reduce(function(s,a){return s+(isPaidAppt(a)?promoOrderValue(a):0);},0);
+  // ---- 预售卡（直购预存卡）单独统计：只展示，不计入总收入/利润（R3.9：售卡预存等核销再确认） ----
+  var pkgSold=(DB.packageBuys||[]).filter(function(b){return (b.date||"")>=R.s&&(b.date||"")<=R.e;});
+  var pkgSoldAmt=pkgSold.reduce(function(s,b){return s+(+b.price||0);},0);
+  var pkgRefundCnt=(DB.packageBuys||[]).filter(function(b){
+    var rd=String(b.refundAt||"").slice(0,10);
+    return !!b.refunded&&rd&&rd>=R.s&&rd<=R.e;
+  }).length;
   // ---- 套餐卡退款（统计内保留，退款明细入账） ----
   var refunds=(DB.refunds||[]).filter(function(r){return r.date>=R.s&&r.date<=R.e;});
   var refundTotal=refunds.reduce(function(s,r){return s+(+r.amount||0);},0);
@@ -7030,6 +7041,7 @@ function renderReports(){
     '<div class="stat"><div class="label">'+R.label+'总利润</div><div class="value" style="font-size:24px;color:var(--ok)">'+fmtMoney(profit)+'</div><div class="sub">营收 '+fmtMoney(income)+" · 成本 "+fmtMoney(cost)+" · 佣金 "+fmtMoney(commission)+"</div></div>"+
     '<div class="stat"><div class="label">当日营收额（今日确认）</div><div class="value" style="font-size:24px">'+fmtMoney(todayInc)+'</div><div class="sub">今日实收 + 核销确认（不含消费金/售卡预存）</div></div>'+
     '<div class="stat"><div class="label">本月累计（截至今日）</div><div class="value" style="font-size:24px">'+fmtMoney(moInc)+'</div><div class="sub">本月利润 '+fmtMoney(moProf)+" · 上月 "+fmtMoney(pmInc)+"</div></div>"+
+    '<div class="stat"><div class="label">'+R.label+'预售卡</div><div class="value" style="font-size:24px;color:#7c3aed">'+fmtMoney(pkgSoldAmt)+'</div><div class="sub">售出 '+pkgSold.length+' 张'+(pkgRefundCnt?(" · 本期退 "+pkgRefundCnt+" 张"):"")+" · 预存不计入总收入</div></div>"+
     '<div class="stat"><div class="label">'+R.label+'预约量</div><div class="value" style="font-size:24px">'+appts.length+' 单</div><div class="sub">未收款 '+appts.filter(function(a){return a.status!=="cancelled"&&!isPaidAppt(a);}).length+" 单</div></div>"+
     '<div class="stat"><div class="label">'+R.label+'套餐退款</div><div class="value" style="font-size:24px;color:var(--danger)">-'+fmtMoney(refundTotal)+'</div><div class="sub">退款 '+refunds.length+" 笔 · 净收入 "+fmtMoney(Math.max(0,income-refundTotal))+"</div></div>";
   // ---- 成员工作量（含利润） ----
