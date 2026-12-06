@@ -3752,6 +3752,19 @@ function mergeRowsLWW(tbl,cloudRows,localRows){
   });
   return Object.keys(byId).map(function(k){return byId[k];});
 }
+/* 预约单行合并（2026-12-06 修）：cloudRows 经过 stripRow 后已经没有 updated_at，
+   以前这里用 r.updated_at 比较永远为 undefined → 「本地更新优先」失效，每次拉取都无条件用云端覆盖本地。
+   刚结算（已归还/已结账）还没推上云的瞬间被拉一次，就会被打回「出租中」，表现为「要结算两次才消失」。
+   现在：①用拉取时另存的云端毫秒时间戳比较；②已结算状态不允许被云端未结算旧值覆盖。 */
+function pickApptRow(l,r,cu){
+  if(!r)return l;
+  if(!l)return r;
+  var FINAL={returned:1,done:1,cancelled:1};
+  if(FINAL[l.status]&&!FINAL[r.status]&&(l.returnedAt||l.paidAt||(+l.amount||0)>0))return l;
+  var lu=Date.parse(l.updatedAt||"")||0;
+  if(lu&&cu&&lu>cu+2000)return l;
+  return r;
+}
 /* ===== 余额推送保护（2026-12-05）=====
    问题：另一台设备/另一个旧标签页做整库 pushAll 时，会把内存里的旧余额一起推回云端，
    导致管理员刚归零的余额「过几秒又回来了」。
@@ -4002,6 +4015,7 @@ function cloudPullAll(){
         DB.services=DB.services.filter(function(s){return !(s&&s.id&&isDeletedLocal("services",s.id));});
         cloudSelectedSvcIds=(res[1]||[]).filter(function(r){return r&&r.id;}).map(function(r){return r.id;});
       }
+      var apptUpts={};(res[2]||[]).forEach(function(r0){if(r0&&r0.id)apptUpts[r0.id]=Date.parse(r0.updated_at||"")||0;});
       var cloudRows=(res[2]||[]).map(stripRow).map(function(r){
         if(r.time==null)r.time="";
         if(r.date==null)r.date="";
@@ -4044,13 +4058,7 @@ if(r.returned_at!=null){r.returnedAt=r.returned_at;delete r.returned_at;}
       cloudRows.forEach(function(r){cloudIds[r.id]=1;});
       var lmap={};
       DB.appointments.forEach(function(a){if(a&&a.id)lmap[a.id]=a;});
-      var pending=cloudRows.map(function(r){
-        var l=lmap[r.id];
-        if(!l)return r;
-        // 本地刚结账/刚修改（updatedAt 较新）→ 本地优先，防止云端旧值覆盖实时状态；否则以云端为准
-        if(l.updatedAt&&r.updated_at&&Date.parse(l.updatedAt)>=Date.parse(r.updated_at))return l; // 时间戳统一按毫秒比较（云端带+08:00，字符串比较会误判）
-        return r;
-      });
+      var pending=cloudRows.map(function(r){return pickApptRow(lmap[r.id],r,apptUpts[r.id]||0);});
       var seen={};
       pending.forEach(function(r){seen[r.id]=1;});
       DB.appointments.forEach(function(a){
