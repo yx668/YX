@@ -1286,8 +1286,8 @@ html.promo-open{overflow:hidden}
       <img class="wx-qr" data-ci="wx" src="assets/wx-qr.jpg" alt="银绣总客服 微信二维码，扫码添加好友" width="817" height="912">
     </div>
     <div class="wx-nums">
-      <button class="wx-num" type="button" data-copy-wx="15077682788"><b>150 7768 2788</b><span>点击复制</span></button>
-      <button class="wx-num" type="button" data-copy-wx="18777600033"><b>187 7760 0033</b><span>点击复制</span></button>
+      <button class="wx-num" type="button" data-wxk="store.wx1" data-copy-wx="15077682788"><b>150 7768 2788</b><span>点击复制</span></button>
+      <button class="wx-num" type="button" data-wxk="store.wx2" data-copy-wx="18777600033"><b>187 7760 0033</b><span>点击复制</span></button>
     </div>
     <p class="wx-hint">营业时间每天 09:00–20:00，扫码后直接说明来意即可。</p>
   </div>
@@ -2215,6 +2215,20 @@ html.promo-open{overflow:hidden}
       var v=data[k];
       if(v===null||v===undefined)return;
       if(k==="price.rows"){ if(v!=="[[SITE_EMPTY]]")buildPrice(v); return; }
+      if(k==="store.wx1"||k==="store.wx2"){        // 加微信弹窗里的号码：后台可改，留空＝隐藏该行
+        if(v==="")return;
+        var hide=(v==="[[SITE_EMPTY]]");
+        var raw=hide?"":String(v).replace(/[^0-9]/g,"");
+        var wbs=document.querySelectorAll('[data-wxk="'+k+'"]');
+        for(var w=0;w<wbs.length;w++){
+          if(!raw){ wbs[w].style.display="none"; continue; }
+          wbs[w].style.display="";
+          wbs[w].setAttribute("data-copy-wx",raw);
+          var wb=wbs[w].querySelector("b");
+          if(wb)wb.textContent=raw.replace(/^(\d{3})(\d{4})(\d{4})$/,"$1 $2 $3");
+        }
+        return;
+      }
       if(k.indexOf("img.")===0){
         if(v===""||v==="[[SITE_EMPTY]]")return; // 图片留空不改
         var imgs=document.querySelectorAll('[data-ci="'+k.slice(4)+'"]');
