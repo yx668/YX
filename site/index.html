@@ -858,6 +858,16 @@ html.promo-open{overflow:hidden}
 
 [data-c]:empty{display:none}
 .about-quote p:empty{display:none}
+
+/* ===== v9（2026-12-07）：公司简介改用纯 CSS 动画，不再依赖 JS 与滚动条 =====
+   原因：系统开了「减少动画效果」时会命中上方的 @media(prefers-reduced-motion)，
+   那条 * { animation:none!important } 会把一切动画关掉；加上原来靠 scrollTop 推进，
+   浏览器/指针一动就停。现在改成 transform 动画（GPU 合成，不受指针、滚动锚定影响），
+   并用同样带 !important 的后置规则盖住上面的全局关闭。两份文案等高，-50% 正好一份，无缝循环。 */
+.about-scroll{overflow:hidden !important;cursor:default}
+.about-scroll .about-copy{display:block !important}
+.about-scroll-inner{animation:aboutAutoUp 40s linear infinite !important;will-change:transform}
+@keyframes aboutAutoUp{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,-50%,0)}}
 </style>
 </head>
 <body>
@@ -2257,53 +2267,6 @@ html.promo-open{overflow:hidden}
   }catch(e){}
 })();
 </script>
-<script>
-(function(){
-  var box=document.querySelector('.about-scroll');
-  if(!box)return;
-  var inner=box.querySelector('.about-scroll-inner');
-  if(!inner)return;
-  /* 2026-12-06 修：以前按住在简介区拖动、指针移出区域再松开，pointerup 绑在 box 上收不到，
-     holding 永远为 true → 自动上滑永久停住（表现就是"又不动了"）；点击一下也会把 paused 翻转成暂停，
-     误触一次就再也不滚。现在：①松开监听挂到 window，指针在页面任何位置松开都能恢复；
-     ②取消"点击暂停"，只有拖拽/滚轮期间临时停；③切后台、窗口失焦、5 秒无交互一律强制复位。 */
-  var SPEED=20;              // 自动上滑速度 px/秒
-  var holding=false, holdTimer=null, lastTs=0, raf=null, lastAct=0;
-  function copyH(){
-    var c=inner.querySelector('.about-copy');
-    var h=c?c.getBoundingClientRect().height:0;
-    return h>10?h:(inner.scrollHeight/2);
-  }
-  function normalize(){
-    var h=copyH(); if(h<=10)return;
-    if(box.scrollTop>=h)box.scrollTop-=h;
-    if(box.scrollTop<0)box.scrollTop=0;
-  }
-  function tick(ts){
-    if(!lastTs)lastTs=ts;
-    var dt=Math.min(0.06,(ts-lastTs)/1000);lastTs=ts;
-    if(!holding){
-      box.scrollTop+=SPEED*dt;
-      normalize();
-    }
-    raf=requestAnimationFrame(tick);
-  }
-  function hold(){holding=true;lastAct=Date.now();clearTimeout(holdTimer);lastTs=0;}
-  function release(delay){
-    clearTimeout(holdTimer);
-    holdTimer=setTimeout(function(){holding=false;lastTs=0;normalize();},delay==null?900:delay);
-  }
-  box.addEventListener('pointerdown',hold);
-  window.addEventListener('pointerup',function(){release(600);});
-  window.addEventListener('pointercancel',function(){release(900);});
-  box.addEventListener('wheel',function(){hold();release(1200);},{passive:true});
-  box.addEventListener('touchmove',function(){hold();release(1200);},{passive:true});
-  setInterval(function(){if(holding&&Date.now()-lastAct>5000){holding=false;lastTs=0;normalize();}},2000);
-  document.addEventListener('visibilitychange',function(){if(!document.hidden){holding=false;lastTs=0;normalize();}});
-  window.addEventListener('blur',function(){holding=false;lastTs=0;});
-  window.addEventListener('resize',normalize);
-  requestAnimationFrame(tick);
-})();
-</script>
+<!-- 公司简介自动上滑已改为纯 CSS 动画（见样式表末尾 v9 规则），此处不再需要 JS -->
 </body>
 </html>
