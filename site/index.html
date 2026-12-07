@@ -2273,46 +2273,54 @@ html.promo-open{overflow:hidden}
   if(!box)return;
   var inner=box.querySelector('.about-scroll-inner');
   if(!inner)return;
-  var SPEED=20;                                  // 自动上滑速度 px/秒
-  var hovering=false,pressing=false,coolUntil=0,last=0;
+  var SPEED=18;                                  // 自动上滑速度 px/秒
+  var pos=0;                                     // 浮点位移累计（不依赖 scrollTop 读回，避免整数量化吃掉小数）
+  var hovering=false,pressing=false,coolUntil=0,lastT=0;
   function copyH(){
     var c=inner.querySelector('.about-copy');
     var h=c?c.getBoundingClientRect().height:0;
     return h>10?h:(inner.scrollHeight/2);
   }
-  function normalize(){
-    var h=copyH(); if(h<=10)return;
-    if(box.scrollTop>=h)box.scrollTop-=h;
-    if(box.scrollTop<0)box.scrollTop=0;
+  function wrap(){                               // pos 归一到 [0,h)
+    var h=copyH();
+    if(h<=10){ if(pos<0)pos=0; return; }
+    pos=pos%h; if(pos<0)pos+=h;
+  }
+  function follow(){                             // 用户手动滚动/悬停时，pos 跟随真实位置
+    pos=box.scrollTop; wrap();
   }
   function step(){
     var now=(window.performance&&performance.now)?performance.now():Date.now();
-    if(!last)last=now;
-    var dt=Math.min(0.1,(now-last)/1000);
-    last=now;
-    if(hovering||pressing||Date.now()<coolUntil)return;
-    box.scrollTop+=SPEED*dt;
-    normalize();
+    if(!lastT)lastT=now;
+    var dt=(now-lastT)/1000;
+    lastT=now;
+    if(dt<0)dt=0; if(dt>0.4)dt=0.4;
+    if(hovering||pressing||Date.now()<coolUntil){ follow(); return; }
+    pos+=SPEED*dt;
+    wrap();
+    box.scrollTop=pos;                           // 整段写入：即使内核把 scrollTop 量化成整数，
+                                                 // pos 仍按浮点持续累加，跨过整数即推进 1px
   }
-  function cool(ms){coolUntil=Date.now()+ms;last=0;}
-  function resume(){last=0;normalize();}
-  box.addEventListener('pointerenter',function(){hovering=true;last=0;});
+  function cool(ms){coolUntil=Date.now()+ms;follow();}
+  function resume(){lastT=0;follow();}
+  box.addEventListener('pointerenter',function(){hovering=true;follow();});
   box.addEventListener('pointerleave',function(){hovering=false;resume();});
-  box.addEventListener('mouseenter',function(){hovering=true;last=0;});
+  box.addEventListener('mouseenter',function(){hovering=true;follow();});
   box.addEventListener('mouseleave',function(){hovering=false;resume();});
-  box.addEventListener('pointerdown',function(){pressing=true;last=0;});
+  box.addEventListener('pointerdown',function(){pressing=true;follow();});
   window.addEventListener('pointerup',function(){pressing=false;resume();});
   window.addEventListener('pointercancel',function(){pressing=false;resume();});
   window.addEventListener('mouseup',function(){pressing=false;resume();});
-  box.addEventListener('touchstart',function(){pressing=true;last=0;},{passive:true});
-  window.addEventListener('touchend',function(){pressing=false;cool(1800);resume();});
+  box.addEventListener('touchstart',function(){pressing=true;follow();},{passive:true});
+  window.addEventListener('touchend',function(){pressing=false;cool(1800);},{passive:true});
   box.addEventListener('wheel',function(){cool(2200);},{passive:true});
   box.addEventListener('touchmove',function(){cool(2600);},{passive:true});
-  document.addEventListener('visibilitychange',function(){if(!document.hidden){hovering=false;pressing=false;resume();}});
-  window.addEventListener('blur',function(){hovering=false;pressing=false;resume();});
-  window.addEventListener('resize',normalize);
-  (function loop(){step();requestAnimationFrame(loop);})();
-  setInterval(step,60);                          // 兜底：rAF 被节流时仍推进
+  document.addEventListener('visibilitychange',function(){if(!document.hidden){hovering=false;pressing=false;coolUntil=0;resume();}});
+  window.addEventListener('blur',function(){hovering=false;pressing=false;lastT=0;});
+  window.addEventListener('resize',function(){follow();});
+  follow();
+  (function tick(){step();requestAnimationFrame(tick);})();
+  setInterval(step,80);                          // 兜底：rAF 被节流时仍按时间差推进（不会重复加）
 })();
 </script>
 </body>
