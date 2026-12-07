@@ -5215,6 +5215,20 @@ var SITE_IMG=[
 {k:"wx",l:"微信二维码",d:"assets/wx-qr.jpg"}
 ];
 var siteData={},siteLoaded=false,siteUpdatedAt="",siteImgs={},siteSavedTip="";
+/* 每段文字的颜色/字号：存云端为 st.<key> = "颜色|字号px"，只存用户显式改过的项 */
+var siteStyles={};
+function siteStyleMarkDirty(){var h=$("siteTextForm");if(h)h.setAttribute("data-dirty","1");}
+function setSiteStyle(k,f,v){
+  if(!siteStyles[k])siteStyles[k]={};
+  siteStyles[k][f]=v==null?"":String(v);
+  siteStyleMarkDirty();
+}
+function clearSiteStyle(k,f){
+  if(siteStyles[k])siteStyles[k][f]="";
+  var el=f==="c"?$("scc_"+siteId(k)):$("scs_"+siteId(k));
+  if(el)el.value=f==="c"?"#ffffff":"";
+  siteStyleMarkDirty();
+}
 function siteEsc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function siteId(k){return "sc_"+k.replace(/\./g,"_");}
 function renderSiteForm(force){
@@ -5224,6 +5238,13 @@ function renderSiteForm(force){
   var cur={},k;
   for(k in SITE_DEF)cur[k]=SITE_DEF[k];
   if(siteLoaded){for(k in siteData){if(SITE_DEF.hasOwnProperty(k)&&siteData[k]!=null&&siteData[k]!=="")cur[k]=siteData[k];}}
+  siteStyles={};
+  for(k in siteData){
+    if(k.indexOf("st.")===0){
+      var sv=String(siteData[k]==null?"":siteData[k]).split("|");
+      siteStyles[k.slice(3)]={c:sv[0]||"",s:sv[1]||""};
+    }
+  }
   var buf="",last="";
   SITE_FIELDS.forEach(function(f){
     if(f.g!==last){buf+='<div style="grid-column:1/-1;margin:20px 0 8px;font-weight:700;color:#0f766e;font-size:13px;border-left:3px solid #0f766e;padding-left:8px">'+siteEsc(f.g)+'</div>';last=f.g;}
@@ -5237,8 +5258,20 @@ function renderSiteForm(force){
     }
     var v=cur[f.k]==null?"":String(cur[f.k]);if(v==="[[SITE_EMPTY]]")v="";
     var dft=String(SITE_DEF[f.k]||"");var long=(dft.length>36||v.length>36||dft.indexOf("\n")>=0||v.indexOf("\n")>=0);
+    var sty=siteStyles[f.k]||{};
+    var cid="scc_"+siteId(f.k),sid="scs_"+siteId(f.k);
     buf+='<div class="form-item full" style="margin-bottom:10px">'
-      +'<label style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span>'+siteEsc(f.l)+'</span><span style="font-weight:400;color:#94a3b8;font-size:11px">'+siteEsc(f.k)+'</span></label>'
+      +'<label style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><span>'+siteEsc(f.l)+'</span>'
+      +'<span style="display:flex;gap:6px;align-items:center;font-weight:400;color:#94a3b8;font-size:11px;flex-wrap:wrap">'
+        +'<span style="margin-right:2px">'+siteEsc(f.k)+'</span>'
+        +'<span>颜色</span>'
+        +'<input type="color" id="'+cid+'" value="'+siteEsc(sty.c||'#ffffff')+'" oninput="setSiteStyle(\''+f.k+'\',\'c\',this.value)" title="点一下选这段文字的颜色" style="width:28px;height:22px;padding:0;border:1px solid #d0d7de;border-radius:4px;background:#fff;cursor:pointer">'
+        +'<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 6px;font-size:11px;line-height:1.4" onclick="clearSiteStyle(\''+f.k+'\',\'c\')">默认色</button>'
+        +'<span style="margin-left:8px">字号</span>'
+        +'<input type="number" id="'+sid+'" min="8" max="200" step="1" value="'+siteEsc(sty.s||'')+'" placeholder="默认" oninput="setSiteStyle(\''+f.k+'\',\'s\',this.value)" style="width:62px;padding:3px 6px;border:1px solid #d0d7de;border-radius:6px;font-size:12px">'
+        +'<span>px</span>'
+        +'<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 6px;font-size:11px;line-height:1.4" onclick="clearSiteStyle(\''+f.k+'\',\'s\')">默认</button>'
+      +'</span></label>'
       +(long?'<textarea id="'+siteId(f.k)+'" rows="'+Math.min(9,Math.max(2,Math.max(String(v).split("\n").length,Math.ceil(v.length/52))))+'" style="width:100%;font-size:14px;line-height:1.65;padding:10px;border:1px solid #d0d7de;border-radius:8px;font-family:inherit;resize:vertical;box-sizing:border-box">'+siteEsc(v)+'</textarea>'
             :'<input id="'+siteId(f.k)+'" value="'+siteEsc(v)+'" style="width:100%;font-size:14px;padding:9px 10px;border:1px solid #d0d7de;border-radius:8px;box-sizing:border-box">')
       +'</div>';
@@ -5302,6 +5335,15 @@ function saveSiteContent(){
     if(data[f.k]!==String(SITE_DEF[f.k]||""))n++;
   });
   SITE_IMG.forEach(function(f){if(siteImgs[f.k]){data["img."+f.k]=siteImgs[f.k];n++;}});
+  /* 颜色/字号：先清掉云端旧的 st.*，只写回当前有设置的项目 */
+  Object.keys(data).forEach(function(k){if(k.indexOf("st.")===0)delete data[k];});
+  Object.keys(siteStyles).forEach(function(sk){
+    var o=siteStyles[sk]||{};
+    var c=String(o.c||"").trim(); if(!/^#[0-9a-fA-F]{3,8}$/.test(c))c="";
+    var s=String(o.s||"").trim(); var sn=parseInt(s,10); s=(isNaN(sn)||sn<8||sn>200)?"":String(sn);
+    if(!c&&!s)return;
+    data["st."+sk]=c+"|"+s;n++;
+  });
   toast("正在保存…");
   sFetch("/rest/v1/site_content?id=eq.1",{method:"PATCH",body:{data:data,updated_at:new Date().toISOString()},headers:{"Prefer":"return=minimal"}}).then(function(r){
     if(!r.ok)throw new Error("HTTP "+r.status);
