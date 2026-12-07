@@ -859,15 +859,14 @@ html.promo-open{overflow:hidden}
 [data-c]:empty{display:none}
 .about-quote p:empty{display:none}
 
-/* ===== v9（2026-12-07）：公司简介改用纯 CSS 动画，不再依赖 JS 与滚动条 =====
-   原因：系统开了「减少动画效果」时会命中上方的 @media(prefers-reduced-motion)，
-   那条 * { animation:none!important } 会把一切动画关掉；加上原来靠 scrollTop 推进，
-   浏览器/指针一动就停。现在改成 transform 动画（GPU 合成，不受指针、滚动锚定影响），
-   并用同样带 !important 的后置规则盖住上面的全局关闭。两份文案等高，-50% 正好一份，无缝循环。 */
-.about-scroll{overflow:hidden !important;cursor:default}
+/* ===== v10（2026-12-07）：简介自动上滑 + 交互 =====
+   要的三件事都保住：①一直自动往上滑；②鼠标悬停/手指按住时暂停，移开/松手继续；③可以用滚轮、手指手动滑动看。
+   做法回到"改容器 scrollTop"（唯一位移源，手动滑动才不会和动画打架），但加固三点：
+   · 不读 prefers-reduced-motion（系统开"减少动画"也照滚）；
+   · rAF + 定时器双驱动，rAF 被浏览器节流时定时器仍推进；
+   · 指针松开监听挂 window，移出区域再松手也能恢复。 */
+.about-scroll{overflow-y:auto !important;overflow-x:hidden;cursor:grab}
 .about-scroll .about-copy{display:block !important}
-.about-scroll-inner{animation:aboutAutoUp 40s linear infinite !important;will-change:transform}
-@keyframes aboutAutoUp{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,-50%,0)}}
 </style>
 </head>
 <body>
@@ -2267,6 +2266,54 @@ html.promo-open{overflow:hidden}
   }catch(e){}
 })();
 </script>
-<!-- 公司简介自动上滑已改为纯 CSS 动画（见样式表末尾 v9 规则），此处不再需要 JS -->
+<script>
+/* 公司简介自动上滑：悬停/按住暂停，滚轮与手指可手动滑动，移开/松手继续 */
+(function(){
+  var box=document.querySelector('.about-scroll');
+  if(!box)return;
+  var inner=box.querySelector('.about-scroll-inner');
+  if(!inner)return;
+  var SPEED=20;                                  // 自动上滑速度 px/秒
+  var hovering=false,pressing=false,coolUntil=0,last=0;
+  function copyH(){
+    var c=inner.querySelector('.about-copy');
+    var h=c?c.getBoundingClientRect().height:0;
+    return h>10?h:(inner.scrollHeight/2);
+  }
+  function normalize(){
+    var h=copyH(); if(h<=10)return;
+    if(box.scrollTop>=h)box.scrollTop-=h;
+    if(box.scrollTop<0)box.scrollTop=0;
+  }
+  function step(){
+    var now=(window.performance&&performance.now)?performance.now():Date.now();
+    if(!last)last=now;
+    var dt=Math.min(0.1,(now-last)/1000);
+    last=now;
+    if(hovering||pressing||Date.now()<coolUntil)return;
+    box.scrollTop+=SPEED*dt;
+    normalize();
+  }
+  function cool(ms){coolUntil=Date.now()+ms;last=0;}
+  function resume(){last=0;normalize();}
+  box.addEventListener('pointerenter',function(){hovering=true;last=0;});
+  box.addEventListener('pointerleave',function(){hovering=false;resume();});
+  box.addEventListener('mouseenter',function(){hovering=true;last=0;});
+  box.addEventListener('mouseleave',function(){hovering=false;resume();});
+  box.addEventListener('pointerdown',function(){pressing=true;last=0;});
+  window.addEventListener('pointerup',function(){pressing=false;resume();});
+  window.addEventListener('pointercancel',function(){pressing=false;resume();});
+  window.addEventListener('mouseup',function(){pressing=false;resume();});
+  box.addEventListener('touchstart',function(){pressing=true;last=0;},{passive:true});
+  window.addEventListener('touchend',function(){pressing=false;cool(1800);resume();});
+  box.addEventListener('wheel',function(){cool(2200);},{passive:true});
+  box.addEventListener('touchmove',function(){cool(2600);},{passive:true});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden){hovering=false;pressing=false;resume();}});
+  window.addEventListener('blur',function(){hovering=false;pressing=false;resume();});
+  window.addEventListener('resize',normalize);
+  (function loop(){step();requestAnimationFrame(loop);})();
+  setInterval(step,60);                          // 兜底：rAF 被节流时仍推进
+})();
+</script>
 </body>
 </html>
