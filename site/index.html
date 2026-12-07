@@ -2215,6 +2215,15 @@ html.promo-open{overflow:hidden}
       var v=data[k];
       if(v===null||v===undefined)return;
       if(k==="price.rows"){ if(v!=="[[SITE_EMPTY]]")buildPrice(v); return; }
+      if(k.indexOf("st.")===0){                    // 后台给某段文字设的「颜色|字号px」，只应用非空项
+        var stk=k.slice(3), sp=String(v).split("|");
+        var sns=document.querySelectorAll('[data-c="'+stk+'"]');
+        for(var si=0;si<sns.length;si++){
+          if(sp[0])sns[si].style.setProperty("color",sp[0],"important");
+          if(sp[1])sns[si].style.setProperty("font-size",sp[1]+"px","important");
+        }
+        return;
+      }
       if(k==="store.wx1"||k==="store.wx2"){        // 加微信弹窗里的号码：后台可改，留空＝隐藏该行
         if(v==="")return;
         var hide=(v==="[[SITE_EMPTY]]");
