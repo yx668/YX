@@ -402,7 +402,7 @@ tr:hover td{background:#fafbfc}
           <div class="section-head"><div><h2>我的套餐与预约 <span class="tag tag-blue" id="shareSelfCnt"></span></h2><div class="desc">我的套餐卡剩余次数 + 本人预约记录与消费（含苗衣出租）</div></div><button class="btn btn-primary btn-sm" type="button" onclick="openShareBook(shareSess&&shareSess.cid)">＋ 我要预约</button></div>
           <div class="section-body no-pad">
             <div style="padding:12px 16px 4px"><div style="font-size:13px;font-weight:700;color:var(--text-1)">我的套餐卡</div></div>
-            <div style="padding:0 16px 10px" id="shareMyPkgs"></div>
+            <div style="padding:0 16px 10px;max-height:150px;overflow-y:auto;overflow-x:auto" id="shareMyPkgs"></div>
             <div style="padding:12px 16px 4px;border-top:1px solid var(--border)"><div style="font-size:13px;font-weight:700;color:var(--text-1)">我的预约记录</div></div>
             <div id="shareSelf"></div>
           </div>
@@ -914,6 +914,7 @@ tr:hover td{background:#fafbfc}
         <div class="form-item"><label>普通价（元）</label><input id="sPrice" type="number" min="0" step="0.01" value="0" placeholder="普通客户结账价，填 0 表示免费"></div>
         <div class="form-item"><label>共享股东价（元）</label><input id="sPriceSH" type="number" min="0" step="0.01" value="" placeholder="留空则与普通价相同"></div>
         <div class="form-item"><label>成本价（元）</label><input id="sCost" type="number" min="0" step="0.01" value="0" placeholder="仅用于利润与佣金核算，不对外展示"></div>
+        <div class="form-item"><label>活动成本价（元）</label><input id="sCostActive" type="number" min="0" step="0.01" value="0" placeholder="点亮「参加活动」的股东本人下单时，按此成本核算利润与佣金"></div>
         <div class="form-item"><label>项目类型</label>
           <select id="sIsRent" onchange="onSIsRentChange()">
             <option value="0">普通预约项目</option>
@@ -921,7 +922,7 @@ tr:hover td{background:#fafbfc}
           </select>
         </div>
         <div class="form-item" id="sRentDaysRow"><label>默认出租天数</label><input id="sRentDays" type="number" min="1" max="365" step="1" value="1"></div>
-        <div class="form-item full"><span class="hint">共享股东价：共享股东本人消费自动按此价结账；成本价只用于计算利润与佣金，结账页不会展示。<br>出租项目（如苗衣）：不计预约时长、不出现在预约里；会在「直接购买」列表里按天出租（数量＝天数），确认后生成出租单，归还时结算租金。</span></div>
+        <div class="form-item full"><span class="hint">共享股东价：共享股东本人消费自动按此价结账；成本价只用于计算利润与佣金，结账页不会展示。<br>活动成本价：只有「我的钱包」一次充值满 5000 元点亮「参加活动」标记的股东本人下单时，才按这个成本核算毛利、佣金与奖金池（不填默认等于成本价）。<br>出租项目（如苗衣）：不计预约时长、不出现在预约里；会在「直接购买」列表里按天出租（数量＝天数），确认后生成出租单，归还时结算租金。</span></div>
         <div class="form-item full"><label>标识颜色</label><div class="color-row" id="sColorRow"></div></div>
       </div>
     </div>
@@ -4003,6 +4004,8 @@ function cloudPullAll(){
       var svcCloud=(res[1]||[]).filter(function(r){return !isDeletedLocal("services",r.id);}).map(stripRow).map(function(s){
         if(s.price_shareholder!=null){s.priceShareholder=s.price_shareholder;delete s.price_shareholder;}
         if(s.priceShareholder==null)s.priceShareholder=s.price;
+        if(s.cost_active!=null){s.costActive=s.cost_active;delete s.cost_active;}
+        if(s.costActive==null)s.costActive=(s.cost!=null?s.cost:0);
         if(s.cost==null)s.cost=0;
         if(s.is_rent!=null){s.isRent=!!s.is_rent;delete s.is_rent;}
         if(s.rent_days!=null){s.rentDays=s.rent_days;delete s.rent_days;}
@@ -4123,7 +4126,9 @@ var sched=res[3]&&res[3][0];
         if(c.wx==null)c.wx="";
         if(c.own_balance!=null)c.ownBalance=balNum(c.own_balance);
         if(c.gift_balance!=null)c.giftBalance=balNum(c.gift_balance);
+        normalizeCustFlags(c);
         _balMarkCloud(c.id,c.ownBalance,c.giftBalance); // 记住云端余额，推送时据此判断是否真的改过
+        _flagMarkCloud(c); // 记住云端「参加活动」标记与赠送收件箱
         return c;
       }),DB.customers);
       // 本地刚编辑（updatedAt 比云端 updated_at 新）→ 保留本地，避免"改完一秒又退回"
@@ -4342,6 +4347,8 @@ function apptToCloudRow(a,now){
 }
 function pushAll(){
   if(!cloudMode||!sess)return Promise.resolve();
+  // 首次推送前先确认云端是否已加新列（未加列时不推新字段，避免整表同步 42703 失败）
+  if(CLOUD_ACTIVITY_COL===null&&cloudCfg&&cloudCfg.url)return checkActivitySchema().then(function(){return pushAll();});
   if(syncBusy){
     // 云端拉取进行中：稍后重试，不静默丢弃
     if(pushTimer)clearTimeout(pushTimer);
@@ -4359,8 +4366,10 @@ function pushAll(){
     });
     jobs.push(cloudUpsert("services",DB.services.filter(function(s){return !isDeletedLocal("services",s.id)&&!(s.name&&String(s.name).indexOf("__DEL__")===0);}).map(function(s){
       var o={};
-      ["id","name","duration","price","price_shareholder","cost","color","is_rent","rent_days"].forEach(function(k){
+      ["id","name","duration","price","price_shareholder","cost","cost_active","color","is_rent","rent_days"].forEach(function(k){
+        if(k==="cost_active"&&CLOUD_ACTIVITY_COL!==true)return; // 云端未加列 → 不推，避免整表同步失败
         if(k==="price_shareholder")o.price_shareholder=(s.priceShareholder!=null)?s.priceShareholder:(s.price!=null?s.price:null);
+        else if(k==="cost_active")o.cost_active=(s.costActive!=null)?s.costActive:((s.cost!=null)?s.cost:null);
         else if(k==="is_rent")o.is_rent=s.isRent?true:false;
         else if(k==="rent_days")o.rent_days=(s.rent_days!=null)?s.rent_days:(s.rentDays!=null?s.rentDays:null);
         else o[k]=(s[k]!==undefined)?s[k]:null;
@@ -4387,6 +4396,8 @@ function pushAll(){
       o.updated_at=now;
       // 余额只在真的改过时才推（避免旧设备/旧标签页把旧余额整体推回，覆盖刚归零的值）
       fillBalPayload(o,c);
+      // 「参加活动」标记 / 赠送收件箱 同样只在真的改过时才推（云端未加列时先不推）
+      if(CLOUD_ACTIVITY_COL===true)fillFlagPayload(o,c);
       return o;
     });
     // 顺序：成员、客户先落库，预约再写；否则新客户/新成员的外键会让整批同步失败
@@ -4905,11 +4916,13 @@ function loadDB(){
       if(c.login_pwd_plain==null)c.login_pwd_plain="";
       if(c.own_balance!=null)c.ownBalance=balNum(c.own_balance);
       if(c.gift_balance!=null)c.giftBalance=balNum(c.gift_balance);
+      normalizeCustFlags(c);
     });
     DB.services.forEach(function(s){
       if(s.price==null)s.price=0;
       if(s.priceShareholder==null)s.priceShareholder=s.price;
       if(s.cost==null)s.cost=0;
+      if(s.costActive==null)s.costActive=s.cost;
     });
     DB.appointments.forEach(function(a){
       if(a.amount==null)a.amount=0;
@@ -5614,6 +5627,8 @@ function renderShareBoard(){
     $("shareLv1").innerHTML="";
     return;
   }
+  // 收到的「消费金赠送」：打开股东端先弹提示（读完即标记，避免重复弹）
+  try{showGiftInboxTip(me);}catch(e){}
   var ym=genShareYm();
   // 1) 个人信息卡 + 佣金与提现三数（新口径：固定 30% 纯利润）
   var ref=me.referrer?customerById(me.referrer):null;
@@ -5633,6 +5648,10 @@ function renderShareBoard(){
     '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:var(--primary);line-height:1.2">30%</div><div class="hint" style="margin-top:4px">推广佣金比例</div></div>'+
     '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:var(--text-1);line-height:1.2">'+fmtMoney(balNum(me.ownBalance))+'</div><div class="hint" style="margin-top:4px">我的钱包</div></div>'+
     '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:#d97706;line-height:1.2">'+fmtMoney(balNum(me.giftBalance))+'</div><div class="hint" style="margin-top:4px" title="消费金只能用于面部修复、胯部塑形两个项目，不可提现">消费金</div></div>'+
+    '</div>'+
+    /* 参加活动标记：点亮后本人下单按活动成本，钱包+消费金只能买面部修复/胯部塑形 */
+    '<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:'+(activeMarkOn(me)?'#fffbeb':'var(--bg-1)')+';border:1px solid '+(activeMarkOn(me)?'#fcd34d':'var(--border)')+'">'+
+      '<div style="font-size:13px;font-weight:800;color:'+(activeMarkOn(me)?'#b45309':'var(--text-3)')+'">'+(activeMarkOn(me)?'🔥 参加活动中（已点亮）':'参加活动：未点亮')+'</div>'+
     '</div>'+
     /* 第二排：本月佣金（已扣除本月转入钱包的金额） · 累计推广佣金 · 已提现(现金) */
     '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">'+
@@ -5662,7 +5681,7 @@ function renderShareBoard(){
   var pkgBox2=$("shareMyPkgs");
   if(pkgBox2){
     if(!myPkgsAll.length){
-      pkgBox2.innerHTML='<div class="empty"><div class="big">🎫</div><h3>暂无套餐卡</h3><p>您购买的套餐卡会显示在这里，可到店直接核销使用（用一次扣一次）。</p></div>';
+      pkgBox2.innerHTML='<div class="hint" style="padding:6px 0 8px;line-height:1.7">暂无套餐卡：您购买的套餐卡会显示在这里，可到店直接核销使用（用一次扣一次）。</div>';
     }else{
       pkgBox2.innerHTML='<table><tr><th>套餐</th><th>购买 / 退款</th><th style="text-align:right">金额</th><th>状态</th></tr>'+
         myPkgsAll.map(function(b){
@@ -5733,7 +5752,7 @@ function renderShareBoard(){
   }
   else{
     // 搜索框位于「客户」表头文字后面，随列表重建；输入值渲染后恢复
-    lv1Html="<table><tr><th style=\"text-align:left\"><span style=\"display:inline-flex;align-items:center;gap:8px\">客户 <input id=\"shareLv1Q\" class=\"input\" style=\"width:130px;height:26px\" placeholder=\"🔍 搜索客户…\" oninput=\"renderShareBoard()\"></span></th><th style=\"text-align:center\">预约次数</th><th>最近预约</th><th style=\"text-align:right\">本月消费</th></tr>";
+    lv1Html="<table><tr><th style=\"text-align:left\"><span style=\"display:inline-flex;align-items:center;gap:8px\">客户 <input id=\"shareLv1Q\" class=\"input\" style=\"width:130px;height:26px\" placeholder=\"🔍 搜索客户…\" oninput=\"renderShareBoard()\"></span></th><th style=\"text-align:center\">预约次数</th><th>最近预约</th><th style=\"text-align:right\">本月消费</th><th style=\"text-align:right\">消费金赠送</th></tr>";
     lv1List.forEach(function(c){
       var tag=c.type==="shareholder"?'<span class="tag tag-warn">共享股东</span>':'<span class="tag tag-blue">普通客户</span>';
       var mBd=monthSpentBreakdownOf(c.id,ym0);
@@ -5751,7 +5770,10 @@ function renderShareBoard(){
         '<div class="info"><div class="name" style="cursor:pointer;color:var(--primary);text-decoration:underline" onclick="viewCustomerDetailForShare(\''+c.id+'\')" title="点击查看该客户全部消费详情">'+esc(c.name)+" "+tag+'</div><div class="role">'+esc(c.phone||"-")+"</div></div></div></td>"+
         '<td style="text-align:center"><b>'+apps.length+'</b> 次<div class="hint">本月 '+mCnt+' 次</div></td>'+
         '<td>'+lastTxt+'</td>'+
-        '<td style="text-align:right"><b style="color:'+(mSpent>0?"#16a34a":"var(--text-2)")+'">'+fmtMoney(mSpent)+"</b>"+(mBd.gift>0?'<div class="hint">实收 '+fmtMoney(mBd.paid)+' + 消费金 '+fmtMoney(mBd.gift)+'</div>':"")+"</td></tr>";
+        '<td style="text-align:right"><b style="color:'+(mSpent>0?"#16a34a":"var(--text-2)")+'">'+fmtMoney(mSpent)+"</b>"+(mBd.gift>0?'<div class="hint">实收 '+fmtMoney(mBd.paid)+' + 消费金 '+fmtMoney(mBd.gift)+'</div>':"")+"</td>"+
+        '<td style="text-align:right">'+(giftSentBefore(me.id,c)||GIFT_SENDING[c.id]
+          ?'<span class="hint">'+(GIFT_SENDING[c.id]?'赠送中…':'已赠送')+'</span>'
+          :('<button class="btn btn-ghost btn-xs" type="button" onclick="giftSendByShare(\''+c.id+'\')" title="用我的消费金送他 1000 元（限面部修复、胯部塑形，每位客户只能送一次）">赠送 '+fmtMoney(GIFT_SEND_UNIT)+'</button>'))+'</td></tr>';
     });
     lv1Html+="</table>";
   }
@@ -6159,6 +6181,8 @@ function applyShareCloudData(d){
   var svc=(d.services||[]).filter(function(s){return String(s.name||"").indexOf("__DEL__")!==0;}).map(function(s){
     if(s.price_shareholder!=null){s.priceShareholder=s.price_shareholder;delete s.price_shareholder;}
     if(s.priceShareholder==null)s.priceShareholder=s.price;
+    if(s.cost_active!=null){s.costActive=s.cost_active;delete s.cost_active;}
+    if(s.costActive==null)s.costActive=(s.cost!=null?s.cost:0);
     if(s.cost==null)s.cost=0;
     if(s.is_rent!=null){s.isRent=!!s.is_rent;delete s.is_rent;}
     if(s.rent_days!=null){s.rentDays=s.rent_days;delete s.rent_days;}
@@ -6230,6 +6254,9 @@ if(a.due_date!=null){a.dueDate=a.due_date;delete a.due_date;}
     if(c.wx==null)c.wx="";
     if(c.own_balance!=null)c.ownBalance=balNum(c.own_balance);
     if(c.gift_balance!=null)c.giftBalance=balNum(c.gift_balance);
+    normalizeCustFlags(c);
+    _balMarkCloud(c.id,c.ownBalance,c.giftBalance);
+    _flagMarkCloud(c);
   });
   // 股东端删除跟随：以云端返回的可见客户为准，管理员删掉的客户在手机端同步消失（不再保留本地缓存）
   if(d.customers&&d.customers.length){
@@ -7876,6 +7903,270 @@ function giftPayNameOk(name){
   return false;
 }
 function giftPayAllowed(sv){return !!sv&&giftPayNameOk(sv.name);}
+/* ===== 参加活动标记 / 活动成本（2026-12-08 新增）=====
+   规则：共享股东「我的钱包」一次充值满 5000 元 → 点亮「参加活动」标记；钱包余额用到 0 → 自动熄灭；
+   想再点亮必须重新一次充 5000。管理员可在股东详情页手动开关。
+   点亮期间：①本人购买/预约结算按「活动成本」核算毛利与佣金（奖金池同口径）；
+            ②钱包与消费金只能用于面部修复、胯部塑形两个项目，其他项目余额不动、现场收款。 */
+var ACTIVE_TOPUP_MIN=5000;
+function svCostActive(sv){return Math.max(0,+(+((sv&&sv.costActive)||0)));}
+function svCostNormal(sv){return Math.max(0,+(+((sv&&sv.cost)||0)));}
+function activeMarkOn(c){return !!(c&&c.type==="shareholder"&&c.activeMark===true);}
+/* 某项目对客户适用的成本：点亮标记的股东本人用活动成本，其余用普通成本 */
+function svCostFor(c,sv){return activeMarkOn(c)?svCostActive(sv):svCostNormal(sv);}
+/* 点亮股东的余额（钱包+消费金）是否允许用在本单：所有收费项目都必须是消费金白名单项目 */
+function balancePayAllowedFor(c,names){
+  if(!activeMarkOn(c))return true;
+  var list=names||[],ok=false;
+  for(var i=0;i<list.length;i++){
+    var n=String(list[i]||"").replace(/\s/g,"");
+    if(!n)continue;
+    if(!giftPayNameOk(n))return false;
+    ok=true;
+  }
+  return ok;
+}
+/* 云端是否已升级新列（cost_active / active_mark / gift_inbox）。null=未检测
+   没升级前不推这些字段，避免整表同步报 42703 失败；升级后自动生效 */
+var CLOUD_ACTIVITY_COL=null;
+function showActivitySchemaTip(){
+  try{
+    if(document.getElementById("actSchemaTip"))return;
+    var d=document.createElement("div");
+    d.id="actSchemaTip";
+    d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#fffbeb;color:#92400e;border-bottom:1px solid #fcd34d;padding:10px 14px;font-size:13px;line-height:1.6;display:flex;gap:10px;align-items:flex-start";
+    d.innerHTML='<div style="flex:1"><b>数据库待升级：</b>「活动成本 / 参加活动标记 / 消费金赠送」需要先在 Supabase 执行一次 SQL（数据库函数目录里的「活动规则-20261208.sql」）。执行前这些新功能不会生效，其余功能正常。</div><button type="button" style="border:0;background:#92400e;color:#fff;border-radius:6px;padding:4px 10px;cursor:pointer" onclick="this.parentNode.style.display=\'none\'">知道了</button>';
+    document.body.appendChild(d);
+  }catch(e){}
+}
+function checkActivitySchema(){
+  if(CLOUD_ACTIVITY_COL!==null)return Promise.resolve(CLOUD_ACTIVITY_COL);
+  if(!sess||!cloudCfg||!cloudCfg.url||typeof sFetch!=="function")return Promise.resolve(false);
+  return sFetch("/rest/v1/services?select=cost_active&limit=1").then(function(r){
+    CLOUD_ACTIVITY_COL=!!(r&&r.ok);
+    if(!CLOUD_ACTIVITY_COL)showActivitySchemaTip();
+    return CLOUD_ACTIVITY_COL;
+  }).catch(function(){CLOUD_ACTIVITY_COL=false;return false;});
+}
+/* 云端 customers 新字段归一：active_mark（参加活动）/ gift_inbox（收到的赠送记录） */
+function normalizeCustFlags(c){
+  if(!c)return c;
+  if(c.active_mark!==undefined&&c.active_mark!==null){
+    c.activeMark=(c.active_mark===true||c.active_mark==="true"||c.active_mark===1||c.active_mark==="1");
+    delete c.active_mark;
+  }
+  if(c.gift_inbox!==undefined&&c.gift_inbox!==null){
+    var gi=c.gift_inbox;
+    if(typeof gi==="string"){try{gi=JSON.parse(gi||"[]");}catch(e){gi=[];}}
+    c.giftInbox=(gi&&gi.length)?gi:[];
+    delete c.gift_inbox;
+  }
+  if(c.activeMark===undefined||c.activeMark===null)c.activeMark=false;
+  if(!c.giftInbox||!c.giftInbox.length)c.giftInbox=c.giftInbox||[];
+  if(!c.activeAt)c.activeAt="";
+  return c;
+}
+/* 云端 customers 基准：标记与收件箱只在真的改过时才推，避免旧设备把旧值整体推回 */
+var _cloudFlags={};
+function _flagMarkCloud(c){
+  if(!c||!c.id)return;
+  _cloudFlags[c.id]={mark:!!c.activeMark,inbox:JSON.stringify(c.giftInbox||[])};
+}
+function fillFlagPayload(o,c){
+  if(!c||!c.id){o.active_mark=!!(c&&c.activeMark);o.gift_inbox=(c&&c.giftInbox)||[];return o;}
+  var f=_cloudFlags[c.id];
+  var mark=!!c.activeMark,inbox=JSON.stringify(c.giftInbox||[]);
+  if(!f||f.mark!==mark||f.inbox!==inbox){
+    o.active_mark=mark;o.gift_inbox=c.giftInbox||[];_cloudFlags[c.id]={mark:mark,inbox:inbox};
+  }
+  return o;
+}
+/* 点亮 / 熄灭标记（只有共享股东才有）；on=true 记点亮时间 */function setActiveMark(c,on,why){
+  if(!c||c.type!=="shareholder")return false;
+  on=!!on;
+  if(!!c.activeMark===on)return false;
+  c.activeMark=on;
+  c.activeAt=on?new Date().toISOString():"";
+  c.updatedAt=new Date().toISOString();
+  try{balLog(c,on?"参加活动点亮":"参加活动熄灭",(why||"")+" · 我的钱包 "+fmtMoney(balNum(c.ownBalance)));}catch(e){}
+  try{addLog(on?"参加活动点亮":"参加活动熄灭",c.name,why||"");}catch(e){}
+  saveDB();
+  try{if(typeof cloudOps_pushCustomer==="function")cloudOps_pushCustomer(c);}catch(e){}
+  return true;
+}
+/* 钱包余额归零 → 自动熄灭（所有扣款路径结算后调用） */
+function activeMarkAfterSpend(c){
+  if(!activeMarkOn(c))return false;
+  if(balNum(c.ownBalance)>0.001)return false;
+  return setActiveMark(c,false,"我的钱包余额已用完（自动熄灭）");
+}
+/* 管理员/股东点击开关 */
+function toggleActiveMark(cid){
+  var c=customerById(cid);
+  if(!c||c.type!=="shareholder"){toast("只有共享股东才有「参加活动」标记","err");return;}
+  if(!isStaff()){toast("无权限操作","err");return;}
+  var on=!activeMarkOn(c);
+  if(on&&!(balNum(c.ownBalance)>=ACTIVE_TOPUP_MIN)){
+    if(!confirm("该股东「我的钱包」当前 "+fmtMoney(balNum(c.ownBalance))+" 元，未达到一次充值 5000 元。\n\n确定由管理员手动点亮「参加活动」标记吗？"))return;
+  }
+  setActiveMark(c,on,on?"管理员手动点亮":"管理员手动熄灭");
+  toast(on?"已点亮「参加活动」标记":"已熄灭「参加活动」标记");
+  try{openCustomerConsumptionManager(cid);}catch(e){}
+}
+/* ===== 消费金赠送（2026-12-08 新增）=====
+   共享股东可把自己「消费金」送给自己名下客户，每次固定 1000 元、不限次数；
+   赠送不产生佣金 / 奖金池 / 分红点；收到的消费金同样只能用于面部修复、胯部塑形。 */
+var GIFT_SEND_UNIT=1000;
+function giftSendTargets(shareId){
+  return (DB.customers||[]).filter(function(c){return c&&c.id&&c.referrer===shareId&&String(c.name||"").indexOf("__DEL__")!==0&&!isDeletedLocal("customers",c.id);});
+}
+/* 本机已读缓存：即使云端还没生效，同一台设备刷新也不会再弹第二次（2026-12-08） */
+function giftReadCacheKey(cid){return "giftRead:"+String(cid||"");}
+function giftReadCache(cid){
+  try{var v=JSON.parse(localStorage.getItem(giftReadCacheKey(cid))||"[]");return Array.isArray(v)?v:[];}catch(e){return [];}
+}
+function giftInboxPending(c){
+  var seen=giftReadCache(c&&c.id);
+  return ((c&&c.giftInbox)||[]).filter(function(x){return x&&!x.read&&seen.indexOf(String(x.id))<0;});
+}
+function markGiftInboxRead(me){
+  if(!me)return;
+  var all=(me.giftInbox||[]);
+  if(!all.length)return;
+  all.forEach(function(x){x.read=true;});
+  try{
+    var k=giftReadCacheKey(me.id),old=giftReadCache(me.id);
+    var merged=old.concat(all.map(function(x){return String(x.id);}));
+    var uniq=[];merged.forEach(function(v){if(v&&uniq.indexOf(v)<0)uniq.push(v);});
+    localStorage.setItem(k,JSON.stringify(uniq.slice(-200)));
+  }catch(e){}
+  me.updatedAt=new Date().toISOString();saveDB();
+  // 股东本人登录时：调用云端「已读」函数（股东端没有写 customers 表的权限，直推会失败）
+  if(shareSess&&shareSess.pwdHash&&shareSess.phone&&String(shareSess.cid)===String(me.id)&&cloudCfg&&cloudCfg.url&&cloudCfg.anonKey&&typeof authReq==="function"){
+    authReq("/rest/v1/rpc/share_gift_read",{p_phone:shareSess.phone,p_pwd_hash:shareSess.pwdHash}).catch(function(){});
+    return;
+  }
+  try{if(sess&&cloudMode&&typeof cloudOps_pushCustomer==="function")cloudOps_pushCustomer(me);}catch(e){}
+}
+/* 该股东是否已经给这个客户送过：股东端每位客户只能送一次（2026-12-08 用户要求）
+   管理员后台送的（记录带 by:"admin"）不占股东端的名额，股东端仍可再送 */
+function giftSentBefore(shareId,c){
+  if(!c||!shareId)return false;
+  return ((c.giftInbox)||[]).some(function(x){return x&&String(x.from)===String(shareId)&&String(x.by||"share")!=="admin";});
+}
+function showGiftInboxTip(me){
+  var pend=giftInboxPending(me);
+  if(!pend.length)return;
+  var lines=pend.map(function(x){return (x.fromName||"某股东")+" 赠送您 "+fmtMoney(x.amount)+" 消费金";});
+  try{
+    alert(lines.join("\n")+"\n\n可用来消费店里指定的项目：面部修复、胯部塑形。\n（消费金不可提现、不参与退款，抵扣部分不产生佣金与分红点）");
+  }catch(e){}
+  // 点过「确定」就记已读：本机缓存 + 云端函数，刷新不再弹
+  markGiftInboxRead(me);
+}
+function giftSendToClient(shareId,cid,onDone,force,onFail){
+  function fail(){if(onFail)try{onFail();}catch(e){}}
+  var sh=customerById(shareId),to=customerById(cid);
+  if(!sh||sh.type!=="shareholder"){toast("只有共享股东可以赠送消费金","err");fail();return false;}
+  if(!to){toast("客户不存在","err");fail();return false;}
+  if(to.referrer!==shareId){toast("只能赠送给您名下的客户","err");fail();return false;}
+  // 股东端：每位客户只能送一次；管理员后台 force=true 不受此限制（可反复送、可补送）
+  if(!force&&giftSentBefore(shareId,to)){toast("「"+to.name+"」已经收到过您的消费金赠送，每位客户只能赠送一次","err");fail();return false;}
+  var amt=GIFT_SEND_UNIT;
+  if(balNum(sh.giftBalance)<amt){toast("您的消费金不足 "+fmtMoney(amt)+"（当前 "+fmtMoney(balNum(sh.giftBalance))+"），无法赠送","err");fail();return false;}
+  if(!confirm("确认用消费金 "+fmtMoney(amt)+" 赠送给「"+to.name+"」？\n\n赠送后不可撤回；对方收到后只能用于面部修复、胯部塑形，且不产生佣金、奖金池与分红点。")){fail();return false;}
+  function apply(shareBal,targetBal){
+    var before=(shareBal!=null?balNum(shareBal):balNum(sh.giftBalance)-amt);
+    var beforeTo=(targetBal!=null?balNum(targetBal):balNum(to.giftBalance)+amt);
+    sh.giftBalance=before;
+    to.giftBalance=beforeTo;
+    // by:"admin" = 管理员后台补送，不占用股东端「每位客户只能送一次」的名额
+    to.giftInbox=(to.giftInbox||[]).concat([{id:uid(),from:sh.id,fromName:sh.name,amount:amt,at:new Date().toISOString(),read:false,by:(force?"admin":"share")}]);
+    var now=new Date().toISOString();sh.updatedAt=now;to.updatedAt=now;
+    balLog(sh,"消费金赠送","- "+fmtMoney(amt)+" 赠送给 "+to.name+" · 消费金 "+fmtMoney(before+amt)+"→"+fmtMoney(before));
+    balLog(to,"收到赠送消费金","+ "+fmtMoney(amt)+" 来自股东 "+sh.name+" · 消费金 "+fmtMoney(beforeTo-amt)+"→"+fmtMoney(beforeTo)+"（限面部修复、胯部塑形，不计佣金/奖金池/分红点）");
+    addLog("消费金赠送",sh.name,"赠送给 "+to.name+" "+fmtMoney(amt));
+    saveDB();
+    // 管理员端已登录时直接推送；股东端由云端 RPC 落库，无需再推
+    try{if(sess&&cloudMode&&typeof cloudOps_pushCustomer==="function"){cloudOps_pushCustomer(sh);cloudOps_pushCustomer(to);}}catch(e){}
+    toast("已赠送 "+fmtMoney(amt)+" 消费金给 "+to.name);
+    if(onDone)try{onDone();}catch(e){}
+  }
+  // 云端在线：走 RPC 由数据库原子扣减（股东端没有写 customers 表的权限，必须走这个函数）
+  // force（管理员补送）不在这里拦"已赠送一次"，由前端本地扣加后直推云端
+  if(!force&&navigator.onLine&&cloudCfg&&cloudCfg.url&&cloudCfg.anonKey&&shareSess){
+    authReq("/rest/v1/rpc/share_gift_send",{p_share:shareId,p_target:cid,p_amount:amt}).then(function(r){
+      if(r&&r.ok&&r.json&&r.json.ok)apply(r.json.share_balance,r.json.target_balance);
+      else{toast("赠送失败："+((r&&r.json&&(r.json.msg||r.json.message))||"云端赠送函数不可用，请联系管理员执行 SQL"),"err");fail();}
+    }).catch(function(e){toast("赠送失败："+((e&&e.message)||"网络异常"),"err");fail();});
+    return true;
+  }
+  apply();
+  return true;
+}
+/* 后台：管理员选名下客户赠送（弹窗里直接点客户名字，不用输入序号） */
+function giftSendByAdmin(shareId){
+  if(!isStaff()){toast("无权限操作","err");return;}
+  var list=giftSendTargets(shareId);
+  if(!list.length){toast("该股东名下还没有客户，无法赠送","err");return;}
+  var sh=customerById(shareId);
+  var old=document.getElementById("giftPickMask");if(old)old.parentNode.removeChild(old);
+  var mask=document.createElement("div");
+  mask.id="giftPickMask";
+  mask.style.cssText="position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
+  var rows=list.map(function(c,i){
+    var sent=giftSentBefore(shareId,c);
+    return '<button type="button" data-i="'+i+'" style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid '+(sent?'#fcd34d':'#bbf7d0')+';background:'+(sent?'#fffbeb':'#f0fdf4')+';cursor:pointer;text-align:left;font:inherit">'+
+      '<span><b style="color:#0f172a">'+esc(c.name)+'</b><span class="hint" style="margin-left:8px">'+esc(c.phone||"")+'</span></span>'+
+      '<span style="color:'+(sent?'#b45309':'#16a34a')+';font-weight:700;font-size:12px;white-space:nowrap">'+(sent?'曾送过 · 可再送':'赠送 '+fmtMoney(GIFT_SEND_UNIT))+'</span></button>';
+  }).join("");
+  mask.innerHTML='<div style="background:#fff;border-radius:14px;width:100%;max-width:420px;max-height:82vh;overflow:auto;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.2)">'+
+    '<div style="font-size:16px;font-weight:800">赠送给哪位名下客户？</div>'+
+    '<div class="hint" style="margin-top:4px">股东：'+esc(sh?sh.name:"")+"　每次固定 "+fmtMoney(GIFT_SEND_UNIT)+'　每位客户只能赠送一次</div>'+
+    rows+
+    '<button type="button" id="giftPickCancel" style="width:100%;margin-top:12px;padding:9px 12px;border-radius:10px;border:1px solid #e5e7eb;background:#fff;cursor:pointer;font:inherit">取消</button>'+
+    '</div>';
+  document.body.appendChild(mask);
+  mask.addEventListener("click",function(e){
+    if(e.target===mask||(e.target&&e.target.id==="giftPickCancel")){mask.parentNode.removeChild(mask);return;}
+    var btn=e.target&&e.target.closest?e.target.closest("button[data-i]"):null;
+    if(!btn||btn.disabled)return;
+    var idx=+btn.getAttribute("data-i");
+    mask.parentNode.removeChild(mask);
+    giftSendToClient(shareId,list[idx].id,function(){try{openCustomerConsumptionManager(shareId);}catch(e){}},true);
+  });
+}
+/* 股东端：在名下客户列表点「赠送」 */
+var GIFT_SENDING={};
+function giftSendByShare(cid){
+  if(!shareSess){toast("请先登录股东端","err");return;}
+  if(GIFT_SENDING[cid])return;            // 防连点：正在送就不重复发请求
+  GIFT_SENDING[cid]=true;
+  try{renderShareBoard();}catch(e){}      // 点下去立刻显示「已赠送」，不等云端
+  giftSendToClient(shareSess.cid,cid,function(){delete GIFT_SENDING[cid];try{renderShareBoard();}catch(e){}},false,function(){delete GIFT_SENDING[cid];try{renderShareBoard();}catch(e){}});
+}
+/* 后台：一键重置某股东发出的「已赠送」标记（只清记录、不动钱），让股东端可以重新赠送 */
+function giftResetForShare(shareId){
+  if(!isStaff()){toast("无权限操作","err");return;}
+  var sh=customerById(shareId);if(!sh){toast("股东不存在","err");return;}
+  var targets=[],n=0;
+  (DB.customers||[]).forEach(function(c){
+    var inbox=(c&&c.giftInbox)||[];
+    var cnt=inbox.filter(function(x){return x&&String(x.from)===String(shareId);}).length;
+    if(cnt){targets.push(c);n+=cnt;}
+  });
+  if(!n){toast("「"+sh.name+"」还没有发出过赠送记录","info");return;}
+  if(!confirm("确认清除「"+sh.name+"」发出的 "+n+" 条赠送记录？\n\n只清「已赠送」标记：不退还、也不扣减任何人的消费金；清完后该股东可以在股东端重新赠送。"))return;
+  targets.forEach(function(c){
+    c.giftInbox=((c.giftInbox)||[]).filter(function(x){return !(x&&String(x.from)===String(shareId));});
+    c.updatedAt=new Date().toISOString();
+  });
+  saveDB();
+  try{if(sess&&cloudMode&&typeof cloudOps_pushCustomer==="function"){targets.forEach(function(c){cloudOps_pushCustomer(c);});}}catch(e){}
+  addLog("重置赠送记录",sh.name,"清除 "+n+" 条");
+  toast("已重置 "+n+" 条赠送记录，该股东可以在股东端重新赠送");
+  try{openCustomerConsumptionManager(shareId);}catch(e){}
+}
 /* ===== 结算自动抵扣（2026-12-05 新规则，取消 80/20）=====
    无套餐卡时按顺序自动扣：
    1) 先扣「我的钱包」，能扣多少扣多少；
@@ -7884,16 +8175,18 @@ function giftPayAllowed(sv){return !!sv&&giftPayNameOk(sv.name);}
    不在白名单的项目，消费金一分不动（余额只走钱包）。
    消费金抵扣的金额不计入佣金与奖金池（见 promoGiftUsedOf）。
    有套餐卡核销的单不进这里（卡核销不收款）。 */
-/* 只算不扣：允许消费金时「钱包→消费金→现场收」，不允许时「钱包→现场收」 */
-function calcSplitPreview(c,amount,allowGift){
-  var res={own:0,gift:0,cash:0,split:false,allowGift:!!allowGift};
+/* 只算不扣：允许消费金时「钱包→消费金→现场收」，不允许时「钱包→现场收」
+   allowOwn=false：钱包也不许动（点亮活动标记的股东买非指定项目时） */
+function calcSplitPreview(c,amount,allowGift,allowOwn){
+  if(allowOwn===undefined)allowOwn=true;
+  var res={own:0,gift:0,cash:0,split:false,allowGift:!!allowGift,allowOwn:allowOwn!==false};
   amount=balNum(amount);
   if(!c||amount<=0){res.cash=amount;return res;}
   var w=custWallet(c);
-  var own=Math.min(w.own,amount);
+  var own=res.allowOwn?Math.min(w.own,amount):0;
   var left=balNum(amount-own);
   var gift=0;
-  if(left>0&&allowGift){gift=Math.min(w.gift,left);left=balNum(left-gift);}
+  if(left>0&&allowGift&&res.allowOwn){gift=Math.min(w.gift,left);left=balNum(left-gift);}
   res.own=balNum(own);res.gift=balNum(gift);res.cash=left;
   return res;
 }
@@ -7907,9 +8200,9 @@ function promoGiftUsedOf(a){
   var v=parseFloat(String(m[2]).replace(/,/g,""))||0;
   return Math.max(0,v);
 }
-function settleSplitDeduct(cid,amount,reason,allowGift){
+function settleSplitDeduct(cid,amount,reason,allowGift,allowOwn){
   var c=customerById(cid);
-  var res=calcSplitPreview(c,amount,allowGift);
+  var res=calcSplitPreview(c,amount,allowGift,allowOwn);
   amount=balNum(amount);
   if(!c||amount<=0)return res;
   if(res.own<=0&&res.gift<=0){res.cash=amount;return res;}
@@ -7918,6 +8211,8 @@ function settleSplitDeduct(cid,amount,reason,allowGift){
   balLog(c,"消费抵扣","支出 "+fmtMoney(balNum(own+gift))+"（我的钱包 "+fmtMoney(own)+" + 消费金 "+fmtMoney(gift)+"）"+(left>0?("，余额不足部分现场收款 "+fmtMoney(left)):"")+" · "+(reason||"结账")+" · 钱包 "+fmtMoney(w.own)+"→"+fmtMoney(c.ownBalance)+"｜消费金 "+fmtMoney(w.gift)+"→"+fmtMoney(c.giftBalance));
   // 扣完立即把该客户的余额推上云：股东端拉的正是云端 customers，延迟推送就会显示旧余额
   try{if(typeof cloudOps_pushCustomer==="function")cloudOps_pushCustomer(c);}catch(e){}
+  // 钱包扣到 0 → 参加活动标记自动熄灭
+  try{activeMarkAfterSpend(c);}catch(e){}
   return res;
 }
 var balanceEdit={cid:null,mode:"own"};
@@ -7995,7 +8290,11 @@ function confirmBalanceEdit(){
     if(n<=0){toast("充值金额要大于 0","err");return;}
     c.ownBalance=balNum(_old.own+n);
     balLog(c,"钱包充值","+ "+fmtMoney(n)+" · "+fmtMoney(_old.own)+"→"+fmtMoney(c.ownBalance));
-    toast("已充值 "+fmtMoney(n)+"，我的钱包 "+fmtMoney(c.ownBalance));
+    var _lit=false;
+    if(c.type==="shareholder"&&n>=ACTIVE_TOPUP_MIN&&!activeMarkOn(c)){
+      _lit=setActiveMark(c,true,"一次充值 "+fmtMoney(n)+"（满 "+fmtMoney(ACTIVE_TOPUP_MIN)+"）点亮");
+    }
+    toast("已充值 "+fmtMoney(n)+"，我的钱包 "+fmtMoney(c.ownBalance)+(_lit?"；已点亮「参加活动」标记":""));
   }else if(balanceEdit.mode==="wout"){
     if(!canEdit()){toast("只有管理员可以办理提现","err");return;}
     if(n<=0){toast("提现金额要大于 0","err");return;}
@@ -8015,6 +8314,8 @@ function confirmBalanceEdit(){
     }
   }
   c.updatedAt=new Date().toISOString();saveDB();
+  // 钱包余额归零 → 参加活动标记自动熄灭
+  try{activeMarkAfterSpend(c);}catch(e){}
   if(cloudMode&&sess)cloudOps_pushCustomer(c);
   closeModal("balanceMask");
   renderCustomerConsumptionManager();
@@ -8624,6 +8925,7 @@ function openServiceModal(id){
   $("sPrice").value=s?(s.price!=null?s.price:0):0;
   $("sPriceSH").value=s?(s.priceShareholder!=null?s.priceShareholder:""):"";
   $("sCost").value=s?(s.cost!=null?s.cost:0):0;
+  $("sCostActive").value=s?(s.costActive!=null?s.costActive:(s.cost!=null?s.cost:0)):0;
   var row=$("sColorRow");
   row.innerHTML=PALETTE.map(function(c){
     var sel=(s&&s.color)===c?" sel":"";
@@ -8642,14 +8944,16 @@ function saveService(){
   var shRaw=$("sPriceSH").value.trim();
   var sh=shRaw===""?null:Math.max(0,parseFloat(shRaw)||0);
   var cost=Math.max(0,parseFloat($("sCost").value)||0);
+  var costActive=Math.max(0,parseFloat($("sCostActive").value)||0);
+  if($("sCostActive").value.trim()==="")costActive=cost;
   var color=selColor("sColorRow");
   if(editingServiceId){
     var s=serviceById(editingServiceId);
-    s.name=name;s.duration=dur;s.price=price;s.priceShareholder=sh;s.cost=cost;if(color)s.color=color;
+    s.name=name;s.duration=dur;s.price=price;s.priceShareholder=sh;s.cost=cost;s.costActive=costActive;if(color)s.color=color;
     s.isRent=isRent;s.rentDays=rentDays;
     saveDB();toast("项目已更新");
   }else{
-    DB.services.push({id:uid(),name:name,duration:dur,isRent:isRent,rentDays:rentDays,price:price,priceShareholder:sh,cost:cost,color:color||colorOf(DB.services.length)});
+    DB.services.push({id:uid(),name:name,duration:dur,isRent:isRent,rentDays:rentDays,price:price,priceShareholder:sh,cost:cost,costActive:costActive,color:color||colorOf(DB.services.length)});
     saveDB();toast("项目已添加");
   }
   closeModal("serviceMask");
@@ -9309,16 +9613,18 @@ function saveCheckout(){
     /* 无套餐卡核销、金额>0：先扣我的钱包，钱包不够再扣消费金（仅面部修复/胯部塑形），还不够现场补现金 */
     if(!_willRedeem && amt>0 && cust){
       var _allowGift=giftPayAllowed(sv);
-      var _pre=calcSplitPreview(cust,amt,_allowGift);
+      // 点亮「参加活动」的股东：钱包+消费金只能用在面部修复/胯部塑形，其他项目余额一分不动
+      var _allowOwn=balancePayAllowedFor(cust,[sv?sv.name:(a.serviceName||"")]);
+      var _pre=calcSplitPreview(cust,amt,_allowGift,_allowOwn);
       if(balNum(_pre.cash)>0){
         var _okc=confirm("客户余额不够，需要现场补收\n\n本单应收："+fmtMoney(amt)+
           "\n余额抵扣：我的钱包 "+fmtMoney(_pre.own)+" + 消费金 "+fmtMoney(_pre.gift)+
           "\n需现场补收："+fmtMoney(_pre.cash)+"（"+(PAY_METHODS[method]||method)+"）"+
-          ((balNum(_pre.own+_pre.gift)<=0)?"\n（客户钱包和消费金都是 0，本单全额现场收）":(_allowGift?"":"\n（本项目不可用消费金，只能扣我的钱包）"))+
+          ((_allowOwn===false)?("\n（该股东已点亮「参加活动」，本项目不在面部修复/胯部塑形内，钱包与消费金不可用）"):((balNum(_pre.own+_pre.gift)<=0)?"\n（客户钱包和消费金都是 0，本单全额现场收）":(_allowGift?"":"\n（本项目不可用消费金，只能扣我的钱包）")))+
           "\n\n确认结算？");
         if(!_okc)return;
       }
-      _walletPay=settleSplitDeduct(cust.id,amt,"结账·"+(a.serviceName||"预约")+(a.date?("·"+a.date):""),_allowGift);
+      _walletPay=settleSplitDeduct(cust.id,amt,"结账·"+(a.serviceName||"预约")+(a.date?("·"+a.date):""),_allowGift,_allowOwn);
       if(_walletPay&&balNum(_walletPay.cash)<=0)method="wallet";
       else if(_walletPay&&balNum(_walletPay.cash)>0&&method==="wallet")method="cash";
     }
@@ -9356,7 +9662,8 @@ function saveCheckout(){
   if(redeemNote)a.note=(a.note?a.note+" · ":"")+"套餐核销："+redeemNote;
   if(isGift)a.note=(a.note?a.note+" · ":"")+"免费名额核销（不收款）";
   if(_walletPay&&(_walletPay.gift>0||_walletPay.own>0))a.note=(a.note?a.note+" · ":"")+"余额抵扣（我的钱包 "+fmtMoney(_walletPay.own)+" + 消费金 "+fmtMoney(_walletPay.gift)+"）"+((+_walletPay.cash||0)>0?("，现场收 "+fmtMoney(_walletPay.cash)):"");
-  if(sv){a.unitPrice=custPrice(sv,cust);a.serviceCost=(+sv.cost||0);}else{a.unitPrice=null;a.serviceCost=null;}
+  // 成本：点亮「参加活动」的股东本人且有实收 → 按活动成本；0 元核销（套餐/免费名额）仍按普通成本
+  if(sv){a.unitPrice=custPrice(sv,cust);a.serviceCost=(amt>0?svCostFor(cust,sv):svCostNormal(sv));}else{a.unitPrice=null;a.serviceCost=null;}
   saveDB();
   if(pkgUsed)pushPkgCards([coRedeemPkg]); // 核销扣次后立即上云，股东端套餐剩余次数同步
   // 结账结果立即写云端（云端权威落库）：避免定时整表推送与拉取的时间戳竞态
@@ -9634,7 +9941,7 @@ function saveDirectBuy(){
       if(rc){
         items.push({kind:"redeem",serviceId:s.id,name:s.name+"（套餐核销）",unitPrice:0,qty:qty,subtotal:0,cardId:rc.id,cardName:rc.name});
         redeemVal+=cashOfCard(rc,s.id,c)*qty; // 核销确认实收：按套餐里填的每次核销金额
-        cost+=(+s.cost||0)*qty; // 核销项也要计项目成本（毛利/奖金池按实收−成本，成本不能漏）
+        cost+=(+s.cost||0)*qty; // 核销项也要计项目成本（毛利/奖金池按实收−成本，成本不能漏）；核销单不适用活动成本
         if(!mainSvid)mainSvid=s.id;
         return;
       }
@@ -9651,7 +9958,8 @@ function saveDirectBuy(){
     }
     items.push({serviceId:s.id,name:s.name,unitPrice:price,qty:qty,subtotal:sub});
     if(qty>0){total+=sub;}
-    cost+=(+s.cost||0)*qty;
+    // 收费项目成本：点亮「参加活动」的股东用活动成本，其余用普通成本
+    cost+=svCostFor(c,s)*qty;
     if(!mainSvid)mainSvid=s.id;
   });
   // 套餐（预存卡）金额与成本
@@ -9667,27 +9975,30 @@ function saveDirectBuy(){
     var _walletPay2=null;
     /* 新规则：先扣我的钱包，钱包不够再扣消费金；消费金只对「面部修复 / 胯部塑形」开放，
        本单只要有任一收费项目不在白名单，就不动消费金。不足部分现场补现金。 */
+    var _payNames2=[];
     var _allowGift2=(function(){
       var ok=true,has=false;
       items.forEach(function(it){
         if((+it.subtotal||0)<=0)return;
-        has=true;
+        has=true;_payNames2.push(it.name);
         if(it.kind==="pkg"){ok=false;return;} // 套餐购买（预存卡）不占用消费金，避免核销时重复计佣
         if(!giftPayNameOk(it.name))ok=false;
       });
       return has&&ok;
     })();
+    // 点亮「参加活动」的股东：钱包+消费金只能买面部修复/胯部塑形，本单有别的项目就都不动
+    var _allowOwn2=balancePayAllowedFor(c,_payNames2);
     if(total>0&&c){
-      var _pre2=calcSplitPreview(c,total,_allowGift2);
+      var _pre2=calcSplitPreview(c,total,_allowGift2,_allowOwn2);
       if(balNum(_pre2.cash)>0){
         var _okb=confirm("客户余额不够，需要现场补收\n\n本单应收："+fmtMoney(total)+
           "\n余额抵扣：我的钱包 "+fmtMoney(_pre2.own)+" + 消费金 "+fmtMoney(_pre2.gift)+
           "\n需现场补收："+fmtMoney(_pre2.cash)+"（"+(PAY_METHODS[method]||method)+"）"+
-          ((balNum(_pre2.own+_pre2.gift)<=0)?"\n（客户钱包和消费金都是 0，本单全额现场收）":(_allowGift2?"":"\n（本单有项目不可用消费金，消费金未动）"))+
+          ((_allowOwn2===false)?("\n（该股东已点亮「参加活动」，本单含面部修复/胯部塑形以外的项目，钱包与消费金不可用）"):((balNum(_pre2.own+_pre2.gift)<=0)?"\n（客户钱包和消费金都是 0，本单全额现场收）":(_allowGift2?"":"\n（本单有项目不可用消费金，消费金未动）")))+
           "\n\n确认结算？");
         if(!_okb)return;
       }
-      _walletPay2=settleSplitDeduct(c.id,total,"直购·"+(pkgSel.length?pkgSel[0].name:"项目"),_allowGift2);
+      _walletPay2=settleSplitDeduct(c.id,total,"直购·"+(pkgSel.length?pkgSel[0].name:"项目"),_allowGift2,_allowOwn2);
       if(_walletPay2&&balNum(_walletPay2.cash)<=0)method="wallet";
       else if(_walletPay2&&balNum(_walletPay2.cash)>0&&method==="wallet")method="cash";
     }
@@ -10336,13 +10647,14 @@ function saveReturnRent(){
   /* 归还结算也走余额：先扣「我的钱包」，出租项目不在消费金白名单（消费金不动），不足部分现场补收 */
   var _rentPay=null;
   if(cust&&amount>0){
-    var _preR=calcSplitPreview(cust,amount,false);
+    var _allowOwnR=balancePayAllowedFor(cust,[sv?sv.name:"苗衣出租"]);
+    var _preR=calcSplitPreview(cust,amount,false,_allowOwnR);
     if(balNum(_preR.cash)>0){
       if(!confirm("客户余额不足，需要现场补收\n\n本单应收："+fmtMoney(amount)+
-        "\n余额抵扣：我的钱包 "+fmtMoney(_preR.own)+"（出租项目不可用消费金）"+
+        "\n余额抵扣：我的钱包 "+fmtMoney(_preR.own)+(_allowOwnR===false?"（该股东已点亮「参加活动」，出租项目不在指定项目内，钱包不可用）":"（出租项目不可用消费金）")+
         "\n需现场补收："+fmtMoney(_preR.cash)+"（"+(PAY_METHODS[method]||method)+"）\n\n确认结算？"))return;
     }
-    _rentPay=settleSplitDeduct(cust.id,amount,"出租归还·"+(sv?sv.name:"苗衣出租"),false);
+    _rentPay=settleSplitDeduct(cust.id,amount,"出租归还·"+(sv?sv.name:"苗衣出租"),false,_allowOwnR);
     if(_rentPay&&balNum(_rentPay.cash)<=0)method="wallet";
     else if(_rentPay&&balNum(_rentPay.cash)>0&&method==="wallet")method="cash";
   }
@@ -10368,7 +10680,8 @@ function saveReturnRent(){
   if(normalizeItems(a.items)[0]){var its=normalizeItems(a.items);its[0].qty=days;its[0].subtotal=expectFee;a.items=its;}
   a.chargeDays=chargeDays; // 收费天数（佣金拆分用）
   // 出租是「按天计成本」：整单成本 = 单次成本×实际出租天数（不是只算 1 次），否则月毛利/奖金池会被高估
-  var svCostDay=Math.max(0,+((sv&&sv.cost)||0));
+  // 点亮「参加活动」的股东本人且有实收 → 按活动成本
+  var svCostDay=(amount>0?svCostFor(cust,sv):svCostNormal(sv));
   a.unitPrice=unit;
   a.serviceCost=Math.round(svCostDay*days*100)/100;
   a.status="returned";
@@ -11031,7 +11344,7 @@ function renderCustomerConsumptionManager(){
       return '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:stretch">'+
         '<div style="min-width:220px;flex:1.3;background:var(--bg-1);border-radius:10px;padding:14px">'+
           '<div class="member-cell"><span class="avatar" style="background:'+esc(c.color||"#d97706")+'">'+esc((c.name||"?")[0])+"</span>"+
-          '<div class="info"><div class="name">'+esc(c.name)+(isSh?' <span class="tag tag-warn">共享股东</span>':' <span class="tag tag-gray">普通客户</span>')+'</div>'+
+          '<div class="info"><div class="name">'+esc(c.name)+(isSh?' <span class="tag tag-warn">共享股东</span>':' <span class="tag tag-gray">普通客户</span>')+(isSh?(activeMarkOn(c)?' <span class="tag" style="background:#fffbeb;color:#b45309;border-color:#fcd34d;font-weight:700">🔥 参加活动中</span>':' <span class="tag tag-gray" style="font-size:11px">未参加活动</span>'):'')+'</div>'+
           '<div class="role">电话：'+(esc(c.phone)||"-")+'</div></div></div>'+
           '<div style="margin-top:10px;font-size:12.5px;color:var(--text-2);line-height:2">'+
           (isSh?
@@ -11041,7 +11354,10 @@ function renderCustomerConsumptionManager(){
           '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border-2)"><div style="display:flex;gap:10px;flex-wrap:wrap">'+
           '<div style="flex:1;min-width:90px;background:#fff;border:1px solid var(--border-2);border-radius:10px;padding:10px;text-align:center"><div style="font-size:18px;font-weight:800;color:var(--text-1)">'+fmtMoney(balNum(c.ownBalance))+'</div><div class="hint">我的钱包</div></div>'+
           '<div style="flex:1;min-width:90px;background:#fff;border:1px solid var(--border-2);border-radius:10px;padding:10px;text-align:center"><div style="font-size:18px;font-weight:800;color:#d97706">'+fmtMoney(balNum(c.giftBalance))+'</div><div class="hint">消费金</div></div>'+
-          '</div>'+(isStaff()?'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn btn-sm" style="flex:1;min-width:82px" type="button" onclick="rechargeWallet(\''+c.id+'\')">钱包充值</button>'+(canEdit()?'<button class="btn btn-sm btn-ghost" style="flex:1;min-width:82px" type="button" onclick="withdrawWallet(\''+c.id+'\')">钱包提现</button>':'')+'<button class="btn btn-sm btn-ghost" style="flex:1;min-width:82px" type="button" onclick="adjustOwnBalance(\''+c.id+'\')">改钱包余额</button><button class="btn btn-sm btn-ghost" style="flex:1;min-width:82px" type="button" onclick="grantGiftBalance(\''+c.id+'\')">消费金</button><button class="btn btn-sm btn-ghost" style="flex:1;min-width:82px" type="button" onclick="openBalanceHistory(\''+c.id+'\')">余额流水</button></div>':'')+
+          '</div>'+(isStaff()?'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn btn-sm" style="flex:1;min-width:82px" type="button" onclick="rechargeWallet(\''+c.id+'\')">钱包充值</button>'+(canEdit()?'<button class="btn btn-sm btn-ghost" style="flex:1;min-width:82px" type="button" onclick="withdrawWallet(\''+c.id+'\')">钱包提现</button>':'')+'<button class="btn btn-sm btn-ghost" style="flex:1;min-width:82px" type="button" onclick="adjustOwnBalance(\''+c.id+'\')">改钱包余额</button><button class="btn btn-sm btn-ghost" style="flex:1;min-width:82px" type="button" onclick="grantGiftBalance(\''+c.id+'\')">消费金</button><button class="btn btn-sm btn-ghost" style="flex:1;min-width:82px" type="button" onclick="openBalanceHistory(\''+c.id+'\')">余额流水</button>'+
+            (isSh&&canEdit()?'<button class="btn btn-sm" style="flex:1;min-width:120px;background:'+(activeMarkOn(c)?'#dc2626':'#f59e0b')+';color:#fff;border:0" type="button" onclick="toggleActiveMark(\''+c.id+'\')">'+(activeMarkOn(c)?"熄灭「参加活动」":"点亮「参加活动」")+'</button>':'')+
+            (isSh?'<button class="btn btn-sm btn-ghost" style="flex:1;min-width:120px" type="button" onclick="giftSendByAdmin(\''+c.id+'\')">赠送消费金 '+fmtMoney(GIFT_SEND_UNIT)+'</button>'+'<button class="btn btn-sm btn-ghost" style="flex:1;min-width:120px" type="button" onclick="giftResetForShare(\''+c.id+'\')" title="只清「已赠送」标记，不动消费金；清完股东端可重新赠送">重置赠送记录</button>':'')+
+            '</div>':'')+
           '</div>'+
           '</div></div>'+
         '<div style="min-width:230px;flex:1;display:flex;flex-direction:column;gap:10px">'+
