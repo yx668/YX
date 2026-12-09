@@ -8286,11 +8286,11 @@ function confirmBalanceEdit(){
   if(isNaN(n)||n<0){toast("请输入不小于 0 的金额","err");return;}
   n=balNum(n);
   var _old=custWallet(c);
+  var _lit=false;
   if(balanceEdit.mode==="add"){
     if(n<=0){toast("充值金额要大于 0","err");return;}
     c.ownBalance=balNum(_old.own+n);
     balLog(c,"钱包充值","+ "+fmtMoney(n)+" · "+fmtMoney(_old.own)+"→"+fmtMoney(c.ownBalance));
-    var _lit=false;
     if(c.type==="shareholder"&&n>=ACTIVE_TOPUP_MIN&&!activeMarkOn(c)){
       _lit=setActiveMark(c,true,"一次充值 "+fmtMoney(n)+"（满 "+fmtMoney(ACTIVE_TOPUP_MIN)+"）点亮");
     }
@@ -8306,7 +8306,15 @@ function confirmBalanceEdit(){
   }else{
     var _oldV=balanceEdit.mode==="own"?_old.own:_old.gift;
     var _diff=Math.round((n-_oldV)*100)/100;
-    if(balanceEdit.mode==="own"){c.ownBalance=n;toast("我的钱包已改为 "+fmtMoney(n));}
+    if(balanceEdit.mode==="own"){
+      c.ownBalance=n;
+      /* 员工（收银员）常用「改钱包余额」直接录入实收现金：净增达到 5000 等同一次充值，
+         同样点亮「参加活动」标记（2026-12-09 修：之前只有「钱包充值」入口会点亮） */
+      if(c.type==="shareholder"&&_diff>=ACTIVE_TOPUP_MIN&&!activeMarkOn(c)){
+        _lit=setActiveMark(c,true,"一次充值 "+fmtMoney(_diff)+"（满 "+fmtMoney(ACTIVE_TOPUP_MIN)+"）点亮");
+      }
+      toast("我的钱包已改为 "+fmtMoney(n)+(_lit?"；已点亮「参加活动」标记":""));
+    }
     else{c.giftBalance=n;toast("消费金已设为 "+fmtMoney(n));}
     if(_diff!==0){
       balLog(c,balanceEdit.mode==="own"?"改我的钱包":"改消费金",
