@@ -554,6 +554,13 @@ tr:hover td{background:#fafbfc}
           <div class="stats" id="rpIncome"></div>
         </div>
         <div class="section">
+          <div class="section-head">
+            <div><h2>参加活动股东</h2><div class="desc">钱包一次充 ￥5000.00 点亮，扣到 0 熄灭；点亮后本人下单按活动成本结算</div></div>
+            <div id="rpActiveCount"></div>
+          </div>
+          <div class="section-body no-pad" id="rpActive"></div>
+        </div>
+        <div class="section">
           <div class="section-head"><div><h2>成员工作量</h2><div class="desc">统计周期内的接待与收入（取消的预约不计）</div></div></div>
           <div class="section-body no-pad" id="rpMembers"></div>
         </div>
@@ -7142,6 +7149,8 @@ function renderReports(){
     '<div class="stat"><div class="label">'+R.label+'预售卡</div><div class="value" style="font-size:24px;color:#7c3aed">'+fmtMoney(pkgSoldAmt)+'</div><div class="sub">售出 '+pkgSold.length+' 张'+(pkgRefundCnt?(" · 本期退 "+pkgRefundCnt+" 张"):"")+" · 预存不计入总收入</div></div>"+
     '<div class="stat"><div class="label">'+R.label+'预约量</div><div class="value" style="font-size:24px">'+appts.length+' 单</div><div class="sub">未收款 '+appts.filter(function(a){return a.status!=="cancelled"&&!isPaidAppt(a);}).length+" 单</div></div>"+
     '<div class="stat"><div class="label">'+R.label+'套餐退款</div><div class="value" style="font-size:24px;color:var(--danger)">-'+fmtMoney(refundTotal)+'</div><div class="sub">退款 '+refunds.length+" 笔 · 净收入 "+fmtMoney(Math.max(0,income-refundTotal))+"</div></div>";
+  // ---- 参加活动股东（当前状态，不随统计周期变化） ----
+  renderActiveShareholders();
   // ---- 成员工作量（含利润） ----
   var mrows=DB.members.filter(function(m){return String(m.name||"").indexOf("__DEL__")!==0;}).map(function(m){
     var list=appts.filter(function(a){return a.memberId===m.id&&a.status!=="cancelled";});
@@ -7180,6 +7189,38 @@ function renderReports(){
   curRpR=R;
   renderRpDirect(R);
   renderRpConsumption(R);
+}
+
+/* 参加活动股东（2026-12-09 新增）：统计并列出当前点亮「参加活动」标记的共享股东。
+   口径：我的钱包一次充值满 ￥5000 点亮、余额扣到 0 自动熄灭、管理员可手动开关；
+   点亮期间本人（含总部号购买）下单按「活动成本」算毛利、佣金、奖金池。 */
+function renderActiveShareholders(){
+  var box=$("rpActive"),cnt=$("rpActiveCount");
+  if(!box)return;
+  var all=(DB.customers||[]).filter(function(c){return c&&c.type==="shareholder"&&String(c.name||"").indexOf("__DEL__")!==0;});
+  var on=all.filter(function(c){return c.activeMark===true;});
+  var weekAgo=Date.now()-7*24*3600*1000;
+  var recent=on.filter(function(c){var a=Date.parse(c.activeAt||"")||0;return a>=weekAgo;}).length;
+  if(cnt)cnt.innerHTML='<span style="font-size:13px;font-weight:800;color:#b45309;background:#fffbeb;border:1px solid #fcd34d;border-radius:999px;padding:5px 12px;white-space:nowrap">🔥 当前点亮 '+on.length+' / 股东 '+all.length+'</span>';
+  if(!on.length){
+    box.innerHTML='<div class="empty" style="padding:22px"><div class="big">🔥</div><h3>当前没有股东点亮「参加活动」</h3>'+
+      '<div class="hint">股东「我的钱包」一次充值满 '+fmtMoney(ACTIVE_TOPUP_MIN)+' 自动点亮；也可由管理员在客户详情页手动点亮。</div></div>';
+    return;
+  }
+  on.sort(function(a,b){return (Date.parse(b.activeAt||"")||0)-(Date.parse(a.activeAt||"")||0);});
+  box.innerHTML='<table><tr><th>股东</th><th>上级（推荐人）</th><th>我的钱包</th><th>消费金</th><th>点亮时间</th><th style="text-align:right">操作</th></tr>'+
+    on.map(function(c){
+      var up=customerById(c.referrer||"");
+      var at=Date.parse(c.activeAt||"")||0;
+      var atTxt=at?new Date(at).toLocaleString("zh-CN",{hour12:false,month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):"—";
+      return '<tr><td><b>'+esc(c.name)+'</b>'+(c.phone?'<div class="hint">'+esc(c.phone)+'</div>':'')+'</td>'+
+        '<td>'+(up?esc(up.name):'<span class="hint">—</span>')+'</td>'+
+        '<td><b style="color:#b45309">'+fmtMoney(balNum(c.ownBalance))+'</b></td>'+
+        '<td>'+fmtMoney(balNum(c.giftBalance))+'</td>'+
+        '<td>'+atTxt+'</td>'+
+        '<td style="text-align:right"><button class="btn btn-ghost btn-sm" type="button" onclick="openCustomerConsumptionManager(\''+c.id+'\')">查看详情</button></td></tr>';
+    }).join("")+'</table>'+
+    '<div class="hint" style="padding:10px 14px;border-top:1px solid var(--border)">近 7 天新点亮 '+recent+' 人 · 点亮后本人下单按「活动成本」结算；钱包余额扣到 0 自动熄灭，再次点亮需重新一次充值 '+fmtMoney(ACTIVE_TOPUP_MIN)+'。</div>';
 }
 
 /* ================= 推广佣金 30% + 贡献分红点（2026-11-27 口径） ================= */
