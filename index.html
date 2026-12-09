@@ -3773,7 +3773,16 @@ function pickCustRow(l,c,cu){
   if(!c)return l;
   if(!l)return c;
   var lu=Date.parse(l.updatedAt||"")||0;
-  return (lu&&cu&&lu>cu+2000)?l:c;
+  if(lu&&cu&&lu>cu+2000)return l;
+  /* 兜底（2026-12-09）：刚点亮还没上云的那一下。
+     云端整行推送只带余额、不带 active_mark，会把云端 updated_at 刷成"现在"，
+     拉取时云端看起来比本地新 → 用云端 active_mark=false 把本地刚点亮的标记抹掉（表现为"点完过一会儿自己熄灭"）。
+     这里只在「本地确实点亮、点亮时间距今 2 分钟内、且不早于云端更新时间」时保留本地标记，超时一律以云端为准。 */
+  if(l.activeMark===true&&c.activeMark!==true){
+    var la=Date.parse(l.activeAt||"")||0;
+    if(la&&(Date.now()-la<120000)&&(!cu||la>=cu-2000)){c.activeMark=true;c.activeAt=l.activeAt;}
+  }
+  return c;
 }
 /* ===== 余额推送保护（2026-12-05）=====
    问题：另一台设备/另一个旧标签页做整库 pushAll 时，会把内存里的旧余额一起推回云端，
@@ -7981,6 +7990,25 @@ function fillFlagPayload(o,c){
   }
   return o;
 }
+/* 【2026-12-09 修】标记单独上云。cloudOps_pushCustomer 只带基础字段+余额，从来不推 active_mark
+   → 云端 active_mark 永远是 false，任何一次拉取（后台 pickCustRow / 股东端整表替换）都会把本地点亮抹掉。
+   这里用 PATCH 只改 active_mark / active_at 两列（不做 upsert，行不存在就影响 0 行，不会造假数据）。 */
+function pushCustFlags(c){
+  if(!c||!c.id||!cloudMode||!sess||!navigator.onLine)return Promise.resolve(false);
+  return checkActivitySchema().then(function(ok){
+    if(!ok)return false;
+    var ts=new Date().toISOString();
+    var body={active_mark:!!c.activeMark,active_at:c.activeAt||"",updated_at:ts};
+    return sFetch("/rest/v1/customers?id=eq."+encodeURIComponent(c.id),{method:"PATCH",body:body,headers:{"Prefer":"return=minimal"}}).then(function(r){
+      if(r&&r.ok){
+        _cloudFlags[c.id]={mark:!!c.activeMark,inbox:JSON.stringify(c.giftInbox||[])};
+        c.updatedAt=ts;saveDB();
+        return true;
+      }
+      return false;
+    });
+  }).catch(function(){return false;});
+}
 /* 点亮 / 熄灭标记（只有共享股东才有）；on=true 记点亮时间 */function setActiveMark(c,on,why){
   if(!c||c.type!=="shareholder")return false;
   on=!!on;
@@ -7992,6 +8020,7 @@ function fillFlagPayload(o,c){
   try{addLog(on?"参加活动点亮":"参加活动熄灭",c.name,why||"");}catch(e){}
   saveDB();
   try{if(typeof cloudOps_pushCustomer==="function")cloudOps_pushCustomer(c);}catch(e){}
+  try{if(typeof pushCustFlags==="function")pushCustFlags(c);}catch(e){}
   return true;
 }
 /* 钱包余额归零 → 自动熄灭（所有扣款路径结算后调用） */
