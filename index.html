@@ -775,7 +775,7 @@ tr:hover td{background:#fafbfc}
       </section>
       <section class="page" id="page-logs">
         <div class="section">
-          <div class="section-head"><div><h2>操作记录</h2><div class="desc">后台实时操作流水，时间精确到分钟；项目新增与官网修改不记录</div></div></div>
+          <div class="section-head"><div><h2>操作记录</h2><div class="desc">后台实时操作流水，时间精确到分钟；项目新增与官网修改不记录。<b>余额充值 / 消费抵扣流水</b>属财务记录，清理时会自动保留</div></div><button class="btn btn-ghost btn-sm" data-admin="1" type="button" onclick="clearOpLogs()" style="color:var(--danger);border-color:var(--danger);white-space:nowrap">🗑 清空操作记录</button></div>
           <div class="section-body"><div id="logList"></div></div>
         </div>
       </section>
@@ -3971,7 +3971,7 @@ function cloudPullAll(){
   // 拉取前记录本地已有预约ID集合，用于检测新增
   var localApptIds={};
   DB.appointments.forEach(function(a){if(a&&a.id)localApptIds[a.id]=1;});
-  return Promise.all([cloudSelect("members").catch(__pullFail("members")),cloudSelect("services").catch(__pullFail("services")),cloudSelect("appointments").catch(__pullFail("appointments")),cloudSelect("schedule").catch(__pullFail("schedule")),cloudSelect("customers").catch(__pullFail("customers")),cloudSelect("consumptions").catch(__pullFail("consumptions")),cloudSelect("packages").catch(__pullFail("packages")),cloudSelect("packagebuys").catch(__pullFail("packagebuys")),cloudSelect("refunds").catch(__pullFail("refunds")),cloudSelect("withdrawals").catch(__pullFail("withdrawals")),cloudSelect("logs").catch(__pullFail("logs"))])
+  return Promise.all([cloudSelect("members").catch(__pullFail("members")),cloudSelect("services").catch(__pullFail("services")),cloudSelect("appointments").catch(__pullFail("appointments")),cloudSelect("schedule").catch(__pullFail("schedule")),cloudSelect("customers").catch(__pullFail("customers")),cloudSelect("consumptions").catch(__pullFail("consumptions")),cloudSelect("packages").catch(__pullFail("packages")),cloudSelect("packagebuys").catch(__pullFail("packagebuys")),cloudSelect("refunds").catch(__pullFail("refunds")),cloudSelect("withdrawals").catch(__pullFail("withdrawals")),cloudSelect("logs?select=*&order=time.desc&limit=800").catch(__pullFail("logs"))])
     .then(function(res){
       /* 空响应保护（关键，必须放在任何跟随删除之前）：单次拉取某张表返回 0 行、而本地还有数据时，
          绝不能当成「云端已删」去本地墓碑化——一次接口偶发空响应就会让全部预约/客户被判成"云端已无"，
@@ -8463,6 +8463,27 @@ function addLog(action,target,detail){
     saveDB({skipPush:true});
     if(cloudMode&&sess)cloudUpsert("logs",[entry],"id").catch(function(){});
   }catch(e){}
+}
+/* 清空操作记录（2026-12-09）：只清普通操作流水，「余额·」开头的充值/消费抵扣流水一律保留（财务对账用）。
+   云端 DELETE 用 not.like 过滤一次删净，本地同步过滤；删完补写一条「清空操作记录」留痕。 */
+function clearOpLogs(){
+  if(!isStaff()){toast("无权限操作","err");return;}
+  var fin=(DB.logs||[]).filter(function(r){return String(r.action||"").indexOf("余额·")===0;}).length;
+  var del=(DB.logs||[]).length-fin;
+  if(!confirm("确定清空操作记录？\n\n· 删除普通操作流水（登录、结账、编辑、预约、赠送等）：本机 "+del+" 条\n· 保留余额充值与消费抵扣流水：本机 "+fin+" 条（对账要用）\n· 云端一并清理，其他终端刷新后同步\n\n此操作不可撤销。"))return;
+  var applyLocal=function(){
+    DB.logs=(DB.logs||[]).filter(function(x){return String(x.action||"").indexOf("余额·")===0;});
+    saveDB({skipPush:true});
+    try{renderLogs();}catch(e){}
+  };
+  if(!cloudMode||!sess){applyLocal();toast("已清空本机操作记录（余额流水已保留）");return;}
+  toast("正在清理云端记录…");
+  sFetch("/rest/v1/logs?action=not.like."+encodeURIComponent("余额·*"),{method:"DELETE",headers:{"Prefer":"return=minimal"}}).then(function(r){
+    if(!r.ok){toast("云端清理失败："+(errMsg(r)||("HTTP "+r.status)),"err");return;}
+    applyLocal();
+    addLog("清空操作记录","云端+本机","保留余额流水 "+fin+" 条");
+    toast("已清空操作记录（余额流水已保留）");
+  }).catch(function(){toast("清理失败：请检查网络后重试","err");});
 }
 function renderLogs(){
   var box=$("logList");if(!box)return;
