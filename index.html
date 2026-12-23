@@ -36,6 +36,8 @@ a{color:var(--primary);text-decoration:none}
 .nav-group{font-size:11px;color:#8b939d;padding:12px 12px 6px;text-transform:none;letter-spacing:.5px}
 .sidebar .foot{padding:12px 16px;font-size:11px;color:#8b939d;border-top:1px solid #1e3a4c}
 .nav-item.hidden,.nav-group.hidden{display:none}
+/* 手机端专用登录/退出按钮：桌面端隐藏（桌面用侧栏底部入口） */
+.nav-user-pin{display:none}
 
 /* 主区 */
 .main{flex:1;display:flex;flex-direction:column;min-width:0}
@@ -175,8 +177,10 @@ tr:hover td{background:#fafbfc}
 .modal-head h3{font-size:16px;font-weight:600}
 .modal-x{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--text-2)}
 .modal-x:hover{background:#f3f4f6}
-.modal-body{padding:20px 22px;max-height:65vh;overflow-y:auto;flex:1 1 auto}
-.modal-foot{padding:14px 22px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;flex-shrink:0}
+.modal-body{padding:20px 22px;max-height:65vh;overflow-y:auto;flex:1 1 auto;min-height:0}
+.modal-foot{padding:14px 22px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;flex-shrink:0;flex-wrap:wrap}
+/* 底部按钮不被长提示文字挤压（手机端曾因被挤成细条而“看不见”） */
+.modal-foot .btn{flex:0 0 auto;white-space:nowrap}
 
 /* 表单 */
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
@@ -275,9 +279,23 @@ tr:hover td{background:#fafbfc}
   .nav-item{flex:1;justify-content:center;gap:2px;padding:4px 2px;font-size:11px;flex-direction:column;border-radius:6px;min-width:56px;white-space:nowrap}
   .nav-item .ic{width:20px;font-size:16px}
   .nav-item.active{background:var(--primary);color:#fff;font-weight:500}
-  /* 手机端顶部导航登录/退出按钮 */
+  /* 手机端顶部导航登录/退出按钮（固定在最右侧，不随导航横滑藏起来） */
+  .nav-user-pin{display:none}
   .nav-item.nav-user{min-width:48px;flex:0 0 auto;padding:4px 6px;font-size:10px}
   .nav-item.nav-user .ic{font-size:14px}
+  .nav-user-pin{display:flex;align-items:center;justify-content:center;gap:4px;flex:0 0 auto;align-self:center;height:36px;padding:0 11px;margin-right:8px;border-radius:10px;background:var(--primary-l);color:var(--primary-d);font-size:12px;font-weight:600;border:1px solid #bfdbfe;white-space:nowrap}
+  .nav-user-pin .ic{font-size:14px}
+  .nav-user-pin:active{opacity:.65}
+  /* 手机端弹窗：始终不超过可视区高度，主按钮永不被挤出屏幕 */
+  .mask{padding:10px 8px}
+  .modal{max-height:calc(100vh - 20px)}
+  .modal-body{max-height:none}
+  #loginMask .modal-foot{justify-content:stretch!important}
+  #loginMask .modal-foot .hint{display:none}
+  #loginMask .modal-foot .btn{flex:1 1 auto;min-width:120px;padding-top:11px;padding-bottom:11px}
+  /* 键盘弹出时按可视视口收缩，保证按钮/输入框都能看到 */
+  html.kbd .mask.show{height:var(--vvh,100%);max-height:var(--vvh,100%);top:var(--vvtop,0);overflow-y:auto}
+  html.kbd .modal{max-height:calc(var(--vvh,100vh) - 20px)}
   /* 主内容区下移给导航栏留空间 */
   .main{padding-top:56px}
   .topbar{height:48px;padding:0 12px}
@@ -366,9 +384,9 @@ tr:hover td{background:#fafbfc}
       <div class="nav-group" id="ngData">数据管理</div>
       <button class="nav-item" data-view="data" data-admin="1" type="button"><span class="ic">💾</span><span>备份与恢复</span></button>
       <button class="nav-item" data-view="logs" data-admin="1" type="button"><span class="ic">📝</span><span>操作记录</span></button>
-      <!-- 手机端登录/退出入口（桌面端隐藏） -->
-      <button class="nav-item nav-user" id="navUserBtn" type="button" style="display:none"><span class="ic">👤</span><span id="navUserLabel">登录</span></button>
     </nav>
+    <!-- 手机端登录/退出入口（固定在导航栏最右，桌面端隐藏） -->
+    <button class="nav-user-pin" id="navUserBtn" type="button"><span class="ic">👤</span><span id="navUserLabel">登录</span></button>
     <div class="foot">本地应用 · 数据存于本机<br><span id="storageTag"></span><div id="userBox" style="margin-top:8px"></div></div>
   </aside>
 
@@ -6484,7 +6502,9 @@ function renderLoginUI(){
   // 云模式未登录（锁定状态）：在登录弹窗内提供「清除云端配置」逃生入口，避免配置错误导致死锁无法自救
   var esc=$("lgEscape");
   if(esc)esc.style.display=uiLocked()?"":"none";
-  $("lgEmail").focus();
+  // 手机端不自动聚焦，避免键盘一弹出就把「登录」按钮顶到屏幕外
+  var __touch=(window.matchMedia&&window.matchMedia("(max-width:900px)").matches)||("ontouchstart" in window);
+  if(!__touch&&$("lgEmail").offsetParent)$("lgEmail").focus();
 }
 function doEscapeCloudCfg(){
   if(!confirm("确定清除本机保存的云端配置，并回到单机本地模式？\n本机已保存的业务数据不会丢失。"))return;
@@ -11307,6 +11327,29 @@ function saveShareInitPwd(){
 /* ================= 模态框 / Toast ================= */
 function showModal(id){$(id).classList.add("show");}
 function closeModal(id){$(id).classList.remove("show");}
+/* 手机端：软键盘弹出时按可视视口收缩弹窗，避免「登录」等按钮被键盘盖住看不见 */
+(function(){
+  var vv=window.visualViewport;
+  function sync(){
+    var h=vv?vv.height:window.innerHeight;
+    var t=vv?vv.offsetTop:0;
+    document.documentElement.style.setProperty("--vvh",Math.round(h)+"px");
+    document.documentElement.style.setProperty("--vvtop",Math.round(t)+"px");
+    var kbd=!!vv&&(window.innerHeight-h)>120;
+    document.documentElement.classList.toggle("kbd",kbd);
+  }
+  if(vv){vv.addEventListener("resize",sync);vv.addEventListener("scroll",sync);}
+  window.addEventListener("resize",sync);
+  window.addEventListener("orientationchange",function(){setTimeout(sync,260);});
+  sync();
+  document.addEventListener("focusin",function(e){
+    var el=e.target;
+    if(!el||!/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))return;
+    var mask=el.closest?el.closest(".mask.show"):null;
+    if(!mask)return;
+    setTimeout(function(){try{el.scrollIntoView({block:"center",behavior:"smooth"});}catch(_){try{el.scrollIntoView();}catch(__){}}},280);
+  });
+})();
 document.querySelectorAll(".mask").forEach(function(m){
   m.addEventListener("click",function(e){
     if(e.target===m&&m.id!=="loginMask"&&m.id!=="apptNotifyMask")closeModal(m.id);
