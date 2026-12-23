@@ -5692,9 +5692,8 @@ function renderShareBoard(){
   $("shareInfo").innerHTML='<div class="member-cell"><span class="avatar" style="background:'+esc(me.color||"#d97706")+'">'+esc((me.name||"?")[0])+"</span>"+
     '<div class="info"><div class="name">'+esc(me.name)+' <span class="tag tag-warn">共享股东</span></div>'+
     '<div class="role">电话：'+(esc(me.phone)||"-")+(me.referrer?("　介绍人："+esc(refName||"加载中…")):("　介绍人：无"))+"</div></div></div>"+
-    /* 第一排：30% · 我的钱包 · 消费金（原赠送额度） */
+    /* 第一排：我的钱包 · 消费金（原赠送额度） */
     '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">'+
-    '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:var(--primary);line-height:1.2">30%</div><div class="hint" style="margin-top:4px">推广佣金比例</div></div>'+
     '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:var(--text-1);line-height:1.2">'+fmtMoney(balNum(me.ownBalance))+'</div><div class="hint" style="margin-top:4px">我的钱包</div></div>'+
     '<div style="flex:1;min-width:100px;background:var(--bg-1);border-radius:10px;padding:12px 10px;text-align:center"><div style="font-size:22px;font-weight:800;color:#d97706;line-height:1.2">'+fmtMoney(balNum(me.giftBalance))+'</div><div class="hint" style="margin-top:4px" title="消费金只能用于面部修复、胯部塑形两个项目，不可提现">消费金</div></div>'+
     '</div>'+
