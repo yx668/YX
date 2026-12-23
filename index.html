@@ -290,9 +290,9 @@ tr:hover td{background:#fafbfc}
   .mask{padding:10px 8px}
   .modal{max-height:calc(100vh - 20px)}
   .modal-body{max-height:none}
-  #loginMask .modal-foot{justify-content:stretch!important}
+  #loginMask .modal-foot{justify-content:center!important;padding:10px 22px}
   #loginMask .modal-foot .hint{display:none}
-  #loginMask .modal-foot .btn{flex:1 1 auto;min-width:120px;padding-top:11px;padding-bottom:11px}
+  #loginMask .modal-foot #lgSwitchBtn{background:none;border:none;color:var(--primary);font-size:13px;padding:4px 8px;justify-content:center}
   /* 键盘弹出时按可视视口收缩，保证按钮/输入框都能看到 */
   html.kbd .mask.show{height:var(--vvh,100%);max-height:var(--vvh,100%);top:var(--vvtop,0);overflow-y:auto}
   html.kbd .modal{max-height:calc(var(--vvh,100vh) - 20px)}
@@ -1131,6 +1131,7 @@ tr:hover td{background:#fafbfc}
         <div class="form-item" style="margin-top:10px"><label>密码</label><input id="lgPass" type="password" autocomplete="current-password" placeholder="至少 6 位"></div>
         <div class="form-item" style="margin-top:10px;display:none" id="lgPass2Wrap"><label>确认密码</label><input id="lgPass2" type="password" autocomplete="new-password" placeholder="再次输入密码"></div>
         <div id="lgErr" style="margin-top:10px;color:var(--danger);font-size:13px;display:none"></div>
+        <button class="btn btn-primary" type="button" id="lgSubmitBtn" onclick="submitLogin()" style="display:block;width:100%;margin-top:16px;padding:12px 14px;font-size:15px">登录</button>
 </div>
       <div id="lgEscape" style="display:none;margin-top:14px;border:1px dashed var(--danger-b);border-radius:10px;padding:12px 14px;background:var(--danger-l)">
         <div style="font-size:13px;font-weight:600;color:var(--danger)">登录不了？可能是云端配置问题</div>
@@ -1140,7 +1141,6 @@ tr:hover td{background:#fafbfc}
     </div>
     <div class="modal-foot" style="justify-content:space-between">
       <button class="btn btn-ghost btn-sm" type="button" id="lgSwitchBtn" onclick="toggleLoginMode()" style="display:none"></button>
-      <button class="btn btn-primary" type="button" id="lgSubmitBtn" onclick="submitLogin()" style="display:none">登录</button>
       <span class="hint">门店共用设备：管理员登录后，共享股东也可在此登录查看自己的数据</span>
     </div>
   </div>
@@ -3939,10 +3939,12 @@ function isStaff(){return isAdmin()||isCashier();}
 function canEdit(){return isAdmin();}
 var CASHIER_VIEWS=["dashboard","calendar","list","buy","report","promo","customers"];
 function cashierViewOk(v){return CASHIER_VIEWS.indexOf(v)>=0;}
-var CASHIER_ACTIONS={calShift:1,openCustomerModal:1,saveCustomer:1,openApptModal:1,openApptModalFor:1,openShareBook:1,quickBookFor:1,saveAppt:1,openCheckout:1,saveCheckout:1,openReturnRent:1,saveReturnRent:1,saveDirectBuy:1,resetBuy:1,resetRent:1,adjustOwnBalance:1,grantGiftBalance:1,confirmBalanceEdit:1,viewCustomerDetailForShare:1,openConById:1,openSharePersonalConsumption:1,openShareTeamConsumption:1,closeModal:1,printReceipt:1,gotoToday:1,switchView:1,doLogout:1,openOnDate:1,pickColor:1,clearListFilters:1,renderReports:1,renderPromoAdmin:1,promoRefreshShare:1,sharePull:1,renderSchedule:1,renderShareQuota:1,renderShareQuotaAdmin:1,renderVisit:1,openLogin:1,switchLoginTab:1,toggleLoginMode:1,tapLoginTitle:1,shareLogin:1};
+var CASHIER_ACTIONS={calShift:1,openCustomerModal:1,saveCustomer:1,openApptModal:1,openApptModalFor:1,openShareBook:1,quickBookFor:1,saveAppt:1,openCheckout:1,saveCheckout:1,openReturnRent:1,saveReturnRent:1,saveDirectBuy:1,resetBuy:1,resetRent:1,adjustOwnBalance:1,grantGiftBalance:1,confirmBalanceEdit:1,viewCustomerDetailForShare:1,openConById:1,openSharePersonalConsumption:1,openShareTeamConsumption:1,closeModal:1,printReceipt:1,gotoToday:1,switchView:1,doLogout:1,openOnDate:1,pickColor:1,clearListFilters:1,renderReports:1,renderPromoAdmin:1,promoRefreshShare:1,sharePull:1,renderSchedule:1,renderShareQuota:1,renderShareQuotaAdmin:1,renderVisit:1,openLogin:1,switchLoginTab:1,toggleLoginMode:1,tapLoginTitle:1,shareLogin:1,submitLogin:1,doEscapeCloudCfg:1};
 function applyCashierButtonRules(){
   if(!isCashier())return;
   document.querySelectorAll("button[onclick],a[onclick]").forEach(function(el){
+    // 登录弹窗内的按钮一律不动，否则收款员退出后「登录」按钮会被永久隐藏
+    if(el.closest&&el.closest("#loginMask"))return;
     var oc=el.getAttribute("onclick")||"";
     var m=oc.match(/^([A-Za-z0-9_]+)\(/);
     var fn=m?m[1]:"";
@@ -6105,7 +6107,7 @@ function switchLoginTab(t){
   $("lgShareBox").style.display=t==="share"?"":"none";
   $("lgAdminBox").style.display=t==="admin"?"":"none";
   $("lgSwitchBtn").style.display=t==="admin"?"":"none";
-  $("lgSubmitBtn").style.display=t==="admin"?"":"none";
+  $("lgSubmitBtn").style.display="";//登录按钮放在表单内，只由 #lgAdminBox 控制显隐，避免被底部布局挤压
   $("loginTitle").textContent=t==="share"?"共享股东登录":"管理员 / 云端账号登录";
   $("lgErr").style.display="none";$("lgShareErr").style.display="none";
 }
